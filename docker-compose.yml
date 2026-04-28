@@ -1,0 +1,11 @@
+services:
+  polaris-agent:
+    build: .
+    image: polaris-agent:dev
+    container_name: polaris-agent
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/data

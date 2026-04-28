@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polaris-agent"
+version = "0.1.0"
+description = "Single-user, self-hosted personal finance assistant on Telegram with multi-agent debate."
+requires-python = ">=3.11"
+authors = [{ name = "Guilherme Nascimento" }]
+dependencies = [
+    "langchain",
+    "langchain-openai",
+    "langchain-anthropic",
+    "langchain-google-genai",
+    "langgraph",
+    "pandas",
+    "sqlalchemy>=2.0",
+    "alembic",
+    "python-telegram-bot>=20",
+    "apscheduler",
+    "pydantic>=2",
+    "pydantic-settings",
+    "typer",
+    "loguru",
+    "python-dotenv",
+    "faster-whisper",
+    "pdftotext",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "pytest-mock",
+    "respx",
+    "ruff",
+]
+
+[project.scripts]
+polaris = "polaris.cli.main:app"
+
+[tool.setuptools.packages.find]
+include = ["polaris*"]
+exclude = ["tests*", "migrations*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

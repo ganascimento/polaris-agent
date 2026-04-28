@@ -12,13 +12,13 @@
 
 | #  | Feature                            | Status   | Depende    | Use cases | Notes                                                              |
 | -- | ---------------------------------- | -------- | ---------- | --------- | ------------------------------------------------------------------ |
-| 00 | project_skeleton                   | pendente | —          | —         | `pyproject.toml` + estrutura de módulos + entrypoint CLI `polaris` |
-| 01 | dotenv_loading                     | pendente | 00         | §1, §11   | `.env.example` versionado; `python-dotenv` em dev local            |
-| 02 | dockerfile_system_deps             | pendente | 00         | §11       | `Dockerfile` + `docker-compose.yml` + `lnav` + `poppler-utils`     |
-| 03 | db_models_alembic                  | pendente | 00         | §11       | SQLAlchemy 2.x + todas as tabelas de `schema.md` + migration 0001  |
-| 04 | upsert_helper                      | pendente | 03         | §11       | `insert().on_conflict_do_update()` por chave única                 |
-| 05 | logging_redaction                  | pendente | 00         | §11       | `loguru` + rotação diária + redaction de keys/tokens/PII           |
-| 06 | startup_migration_backup           | pendente | 03         | §1, §11   | `alembic upgrade head` no startup + backup pré-migrate (10 últimos) |
+| 00 | project_skeleton                   | concluida | —          | —         | `pyproject.toml` + estrutura de módulos + entrypoint CLI `polaris` |
+| 01 | dotenv_loading                     | concluida | 00         | §1, §11   | `.env.example` versionado; `python-dotenv` em dev local            |
+| 02 | dockerfile_system_deps             | concluida | 00         | §11       | `Dockerfile` + `docker-compose.yml` + `lnav` + `poppler-utils`     |
+| 03 | db_models_alembic                  | concluida | 00, 01     | §11       | SQLAlchemy 2.x + todas as tabelas de `schema.md` + migration 0001  |
+| 04 | upsert_helper                      | concluida | 03         | §11       | `insert().on_conflict_do_update()` por chave única                 |
+| 05 | logging_redaction                  | concluida | 01         | §11       | `loguru` + rotação diária + redaction de keys/tokens/PII           |
+| 06 | startup_migration_backup           | concluida | 03, 05     | §1, §11   | `alembic upgrade head` no startup + backup pré-migrate (10 últimos) |
 
 ---
 
