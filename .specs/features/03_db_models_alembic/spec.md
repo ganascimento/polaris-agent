@@ -145,7 +145,7 @@ Helper que repositories DDD vão usar pra converter `Model` ↔ entidade pura ([
   - **Relationships explícitas**: relationship usada na entidade precisa ter Mapper aninhado declarado em `relationships`; declaração de relationship inexistente no Model → `MappingError`; valor de `relationships` que não é subclasse de `Mapper` → `MappingError`
   - `ignore_columns` listando coluna inexistente → `MappingError`
 - [ ] `Mapper.to_entity(row: M) -> E` converte ORM → entidade; rejeita instâncias de tipo errado com `MappingError`; ignora `ignore_columns`; recursivamente converte relationships declaradas
-- [ ] `Mapper.to_model(entity: E, row: M | None = None) -> M` converte entidade → ORM; se `row` fornecido, atualiza in-place (preserva PK e colunas em `ignore_columns`); senão cria novo
+- [ ] `Mapper.to_model(entity: E, row: M | None = None) -> M` converte entidade → ORM. **Semântica:** quando `row=None` (criando), copia colunas + relationships (constrói filhos via Mapper aninhado). Quando `row` fornecido (atualizando), copia **só colunas** — relationships ficam intactas, preservando PK e `ignore_columns`. Razão: replace cego de relationships causa delete+insert dos mesmos filhos sob `cascade="all, delete-orphan"`, arriscado e desnecessário; sync de filhos é responsabilidade explícita do repository quando aplicável.
 - [ ] Subclasse abstrata (sem `model`/`entity` set) tem `_abstract = True` e levanta `MappingError` ao tentar `to_entity`/`to_model`
 - [ ] Helper **não** vaza Models: chamadores nunca recebem `Model` de `to_entity`, nunca passam Model em `to_model`
 
@@ -169,7 +169,8 @@ Helper que repositories DDD vão usar pra converter `Model` ↔ entidade pura ([
 - [ ] `test_to_model_creates_new_row`
 - [ ] `test_to_model_updates_existing_row_in_place` — verifica que `ignore_columns` ficam intocadas
 - [ ] `test_to_model_rejects_wrong_entity_type` e `test_to_model_rejects_wrong_row_type`
-- [ ] `test_to_model_handles_list_relationship` e `test_to_model_handles_empty_list_relationship`
+- [ ] `test_to_model_handles_list_relationship` e `test_to_model_handles_empty_list_relationship` (criando — `row=None`)
+- [ ] `test_to_model_update_preserves_existing_relationships` — atualizando (`row` fornecido), relationships já carregadas no row ficam intactas, mesmo quando a entity tem outros filhos
 - [ ] `test_abstract_mapper_cannot_convert` — subclasse sem `model`/`entity` levanta `MappingError` em `to_entity`/`to_model`
 - [ ] `pytest tests/unit/db` passa sem warning de SQLAlchemy
 

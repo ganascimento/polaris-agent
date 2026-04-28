@@ -216,7 +216,8 @@ A divisão dos Models em 3 grupos paralelos reduz o tempo de implementação sem
    - `ClassVar`s: `model: type[Base]`, `entity: type`, `relationships: dict[str, type[Mapper]] = {}`, `ignore_columns: frozenset[str] = frozenset()`, `_abstract: bool = True`.
    - `__init_subclass__`: detecta se a subclasse é concreta (define `model` e `entity` no próprio `__dict__`); se sim, marca `_abstract = False` e roda `_validate_alignment()`. Helper `_attr_set_on_class(cls, name)` que percorre o MRO ignorando `Mapper`/`object`.
    - `_validate_alignment()` cobre todas as validações descritas no spec (entity dataclass, model SA mapper, cobertura bidirecional, ignore_columns conhecido, relationships declaradas e tipo Mapper, type compatibility via `column.type.python_type`).
-   - `to_entity(row) -> E` e `to_model(entity, row=None) -> M` com checagem de `isinstance` antes de converter; se `_abstract`, levanta `MappingError`. Helper interno `_convert_related(value, fn)` lida com `None`, lista e singular.
+   - `to_entity(row) -> E` converte ORM → entity (copia colunas + walks relationships).
+   - `to_model(entity, row=None) -> M`: se `row=None`, cria novo Model com colunas + relationships (filhos via Mapper aninhado); se `row` fornecido, atualiza **só colunas** in-place — relationships ficam intactas (sync de filhos é responsabilidade explícita do repository). Checagem de `isinstance` antes de converter; se `_abstract`, levanta `MappingError`. Helper interno `_convert_related(value, fn)` lida com `None`, lista e singular.
    - Helpers `_strip_optional(t)` (extrai `T` de `T | None` / `Optional[T]`), `_types_compatible(entity_t, column_t)` (igualdade ou subclasse bidirecional), `_format_type(t)` (nome amigável para mensagem de erro).
 
 2. Modificar `polaris/db/__init__.py` para re-exportar `Mapper` e `MappingError`:
