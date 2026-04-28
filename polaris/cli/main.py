@@ -4,8 +4,15 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from polaris import __version__  # noqa: E402
+from polaris.cli.config import config_app  # noqa: E402
+from polaris.cli.llm import llm_app  # noqa: E402
+from polaris.cli.users import users_app  # noqa: E402
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+# Admin subcommands (`users`, `llm`, `config`) do not run startup migrations.
+app.add_typer(users_app, name="users")
+app.add_typer(llm_app, name="llm")
+app.add_typer(config_app, name="config")
 
 
 def _version_callback(value: bool) -> None:
@@ -32,8 +39,6 @@ def root(
 @app.command("run")
 def run_command() -> None:
     """Start the Polaris service: auto-migrate then run bot + scheduler."""
-    from loguru import logger
-
     from polaris.db.startup import run_startup_migrations
 
     try:
@@ -41,7 +46,10 @@ def run_command() -> None:
     except Exception as err:
         raise typer.Exit(code=1) from err
 
-    logger.info("polaris run: bot and scheduler will start here in features 07/45")
-    import signal
+    # Lazy import keeps `polaris --version` and admin subcommands fast.
+    from polaris.bot import run_bot_sync
 
-    signal.pause()
+    try:
+        run_bot_sync()
+    except Exception as err:
+        raise typer.Exit(code=1) from err

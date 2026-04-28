@@ -26,17 +26,17 @@
 
 | #  | Feature                            | Status   | Depende     | Use cases | Notes                                                              |
 | -- | ---------------------------------- | -------- | ----------- | --------- | ------------------------------------------------------------------ |
-| 07 | telegram_long_polling              | pendente | 00, 05, 06  | §1, §11   | Bot via `python-telegram-bot` long-polling, base handler            |
-| 08 | auth_gateway_bootstrap             | pendente | 07          | §1, §11   | Gateway por `telegram_user_id`; modo bootstrap loga ID se vazio    |
-| 09 | llm_config_persistence             | pendente | 03, 04      | §1, §9    | Tabela `llm_config` (singleton) + load/save                         |
-| 10 | llm_wrapper_multi_provider         | pendente | 09          | §6        | `get_llm()` cobrindo OpenAI / Anthropic / Gemini via LangChain     |
-| 11 | llm_pricing_table                  | pendente | 03          | §10       | Tabela `(provider, model)` → preço in/out → `cost_estimate`         |
-| 12 | llm_usage_table                    | pendente | 03, 10, 11  | §10       | Registra cada chamada (sucesso/falha) com tokens, latência, custo  |
-| 13 | llm_budget_gate                    | pendente | 12          | §10       | Cache em memória do gasto mensal + bloqueio quando excede `LLM_MONTHLY_BUDGET_USD` |
-| 14 | structured_output_retry            | pendente | 13          | §11       | `with_structured_output` + 2 retries com re-prompt do erro de schema |
-| 15 | cli_users                          | pendente | 03, 04, 08  | §1, §9    | `polaris users add/remove/list`                                    |
-| 16 | cli_llm_config                     | pendente | 09, 11, 13, 14, 15 | §9 | `polaris llm show/set-provider/set-model/set-key/test` + `polaris config show` |
-| 17 | setup_readme                       | pendente | 08, 15, 16  | §1        | Documentação inicial: `@BotFather` → token, modo bootstrap → ID    |
+| 07 | telegram_long_polling              | concluida | 00, 05, 06  | §1, §11   | Bot via `python-telegram-bot` long-polling, base handler            |
+| 08 | auth_gateway_bootstrap             | concluida | 07          | §1, §11   | Gateway por `telegram_user_id`; modo bootstrap loga ID se vazio    |
+| 09 | llm_config_persistence             | concluida | 03, 04      | §1, §9    | Tabela `llm_config` (singleton) + load/save                         |
+| 10 | llm_wrapper_multi_provider         | concluida | 09          | §6        | `get_llm()` cobrindo OpenAI / Anthropic / Gemini via LangChain     |
+| 11 | llm_pricing_table                  | concluida | 03          | §10       | Tabela `(provider, model)` → preço in/out → `cost_estimate`         |
+| 12 | llm_usage_table                    | concluida | 03, 10, 11  | §10       | Registra cada chamada (sucesso/falha) com tokens, latência, custo  |
+| 13 | llm_budget_gate                    | concluida | 12          | §10       | Cache em memória do gasto mensal + bloqueio quando excede `LLM_MONTHLY_BUDGET_USD` |
+| 14 | structured_output_retry            | concluida | 13          | §11       | `with_structured_output` + 2 retries com re-prompt do erro de schema |
+| 15 | cli_users                          | concluida | 03, 04, 08  | §1, §9    | `polaris users add/remove/list`                                    |
+| 16 | cli_llm_config                     | concluida | 09, 11, 13, 14, 15 | §9 | `polaris llm show/set-provider/set-model/set-key/test` + `polaris config show` |
+| 17 | setup_readme                       | concluida | 08, 15, 16  | §1        | Documentação inicial: `@BotFather` → token, modo bootstrap → ID    |
 
 ---
 

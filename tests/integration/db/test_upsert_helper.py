@@ -393,3 +393,41 @@ def test_upsert_does_not_commit(integration_db_session):
         values={"alert_id": "rb1", "enabled": True, "thresholds": None},
     )
     assert integration_db_session.in_transaction()
+
+
+# ---- upsert_returning_model ----
+
+
+def test_upsert_returning_model_returns_model_instance(integration_db_session):
+    from polaris.db.upsert import upsert_returning_model
+
+    row = upsert_returning_model(
+        integration_db_session,
+        CreditCardModel,
+        conflict_columns=["nickname"],
+        values={"id": "c1", "nickname": "Nubank", "brand": "other", "active": True},
+    )
+    assert isinstance(row, CreditCardModel)
+    assert row.id == "c1"
+    assert row.nickname == "Nubank"
+
+
+def test_upsert_returning_model_updates_in_place(integration_db_session):
+    from polaris.db.upsert import upsert_returning_model
+
+    upsert_returning_model(
+        integration_db_session,
+        CreditCardModel,
+        conflict_columns=["nickname"],
+        values={"id": "c1", "nickname": "Nubank", "brand": "other", "active": True},
+    )
+    row = upsert_returning_model(
+        integration_db_session,
+        CreditCardModel,
+        conflict_columns=["nickname"],
+        values={"id": "c1", "nickname": "Nubank", "brand": "visa", "active": False},
+        update_columns=["brand", "active"],
+    )
+    assert row.brand == "visa"
+    assert row.active is False
+    assert _count(integration_db_session, CreditCardModel) == 1

@@ -1,12 +1,13 @@
 import os
 import tempfile
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, create_engine
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 
 def _alembic_config(url: str) -> Config:
@@ -52,3 +53,55 @@ def integration_db_session(integration_db_engine: Engine) -> Iterator[Session]:
         session.close()
         transaction.rollback()
         connection.close()
+
+
+@pytest.fixture()
+def cli_db(tmp_path, monkeypatch):
+    """Fresh DB for CLI / gateway tests where get_session must be re-targeted.
+
+    Returns (engine, fake_get_session_ctx). Pings DATA_DIR to tmp_path,
+    runs alembic upgrade head against tmp DB, and patches get_session in
+    polaris.db.engine, polaris.bot.gateway, and polaris.cli.users.
+    """
+    db_path = tmp_path / "polaris.sqlite"
+    url = f"sqlite:///{db_path}"
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake")
+    monkeypatch.setenv("LLM_API_KEY", "fake")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    from polaris.config import get_settings
+
+    get_settings.cache_clear()
+
+    from polaris.llm.budget import _reset_for_tests as _reset_budget
+
+    _reset_budget()
+
+    cfg = _alembic_config(url)
+    command.upgrade(cfg, "head")
+
+    engine = create_engine(url, future=True, connect_args={"check_same_thread": False})
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, class_=Session)
+
+    @contextmanager
+    def fake_get_session():
+        session = factory()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    monkeypatch.setattr("polaris.db.engine.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.bot.gateway.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.cli.users.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.cli.llm.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.cli.config.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.llm.factory.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.llm.budget.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.llm.usage_callback.get_session", fake_get_session)
+
+    yield engine, fake_get_session
+
+    engine.dispose()
+    get_settings.cache_clear()
+    _reset_budget()

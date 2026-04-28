@@ -1,5 +1,6 @@
 from polaris.db.models.alert_config import AlertConfigModel
 from polaris.db.models.alert_history import AlertHistoryModel
+from polaris.db.models.authorized_user import AuthorizedUserModel
 from polaris.db.models.bank_transaction import BankTransactionModel
 from polaris.db.models.conversation_session import ConversationSessionModel
 from polaris.db.models.credit_card import CreditCardModel
@@ -19,6 +20,7 @@ from polaris.db.models.transaction_category_cache import TransactionCategoryCach
 __all__ = [
     "AlertConfigModel",
     "AlertHistoryModel",
+    "AuthorizedUserModel",
     "BankTransactionModel",
     "ConversationSessionModel",
     "CreditCardModel",

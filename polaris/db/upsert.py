@@ -1,12 +1,14 @@
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, TypeVar
 
-from sqlalchemy import Row
+from sqlalchemy import Row, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ClauseElement
 
 from polaris.db.base import Base
+
+ModelT = TypeVar("ModelT", bound=Base)
 
 
 def _normalize_values(values: dict[str, Any] | list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -108,3 +110,35 @@ def upsert_returning(
         set_=set_dict,
     ).returning(*table.columns)
     return session.execute(stmt).one()
+
+
+def upsert_returning_model(
+    session: Session,
+    model: type[ModelT],
+    *,
+    conflict_columns: Sequence[str],
+    values: dict[str, Any],
+    update_columns: Sequence[str] | None = None,
+    conflict_where: ClauseElement | None = None,
+) -> ModelT:
+    """Upsert + return a Model instance (single round-trip after the upsert).
+
+    Uses the conflict columns from `values` to load the persisted row via the ORM,
+    so callers don't need a second `select(...)` to get a Mapper-friendly object.
+    Required: every column in `conflict_columns` must be present in `values`.
+    """
+    upsert(
+        session,
+        model,
+        conflict_columns=conflict_columns,
+        values=values,
+        update_columns=update_columns,
+        conflict_where=conflict_where,
+    )
+    session.flush()
+    where_clauses = [getattr(model, name) == values[name] for name in conflict_columns]
+    row = session.execute(select(model).where(*where_clauses)).scalar_one()
+    # Server defaults / onupdate timestamps need a refresh after an upsert because
+    # the dialect-level INSERT bypasses the ORM's flush-time refresh.
+    session.refresh(row)
+    return row

@@ -11,6 +11,7 @@ EXPECTED_TABLES = frozenset(
     {
         "alert_config",
         "alert_history",
+        "authorized_user",
         "bank_transaction",
         "conversation_session",
         "credit_card",
