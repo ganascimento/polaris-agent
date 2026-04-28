@@ -974,7 +974,7 @@ O modelo segue o padrão **master + materialização**: a lista mestra de gastos
 - **LLM** — três providers suportados via LangChain chat models ([§7.2](#72-stack-técnica)):
   - **OpenAI** (`gpt-4o-mini` default, `gpt-4o` para tarefas pesadas)
   - **Anthropic** (`claude-sonnet-4-6`, `claude-opus-4-7`)
-  - **Google Gemini** (`gemini-2.0-flash`, `gemini-2.0-pro`)
+  - **Google Gemini** (`gemini-2.5-flash`, `gemini-2.5-pro`)
 
   Troca em runtime via CLI (`polaris llm set-provider` / `polaris llm set-model` — ver [§7.5.6.2](#7562-configuração-do-llm)).
 
@@ -1130,7 +1130,7 @@ docker exec polaris-agent polaris <comando> [args]
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `llm show`                    | Mostra provedor e modelo ativos; indica se a API key está configurada (sem exibir o valor)                                        |
 | `llm set-provider <provider>` | Troca o provedor: `openai` \| `anthropic` \| `gemini`                                                                             |
-| `llm set-model <model_id>`    | Troca o modelo ativo (ex.: `gpt-4o-mini`, `claude-sonnet-4-6`, `gemini-2.0-flash`)                                                |
+| `llm set-model <model_id>`    | Troca o modelo ativo (ex.: `gpt-4o-mini`, `claude-sonnet-4-6`, `gemini-2.5-flash`)                                                |
 | `llm set-key`                 | Atualiza a API key. **Prompt interativo** — não aceita como argumento para não vazar no histórico do shell                        |
 | `llm test`                    | Healthcheck do provider/modelo configurado: executa uma chamada simples com tool use e structured output e reporta o que funciona |
 

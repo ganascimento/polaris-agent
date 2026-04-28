@@ -23,6 +23,7 @@ Todos os campos monetários usam o nome **`value`** (e variações como `default
 | [`credit_card_purchase`](#credit_card_purchase)                       | Persistente     | Compra original (agrega parcelas — chave da previsão futura)           |
 | [`credit_card_invoice_line`](#credit_card_invoice_line)               | Mensal          | Linha de fatura ligada a uma compra                                    |
 | [`conversation_session`](#conversation_session)                       | Efêmero         | Estado da conversa no Telegram (sliding window, máquina de estado)     |
+| [`authorized_user`](#authorized_user)                                 | Persistente     | Lista de `telegram_user_id` autorizados via CLI                         |
 | [`debate_session`](#debate_session)                                   | Durável         | Estado de debate em andamento ou pausado aguardando resposta           |
 | [`bank_transaction`](#bank_transaction)                               | Persistente     | Movimentações da conta bancária (linhas do extrato)                    |
 | [`alert_config`](#alert_config)                                       | Persistente     | Configuração por alerta do catálogo (liga/desliga + thresholds)        |
@@ -175,6 +176,17 @@ Estado efêmero da conversa no Telegram — uma linha por usuário. Ver [PRD §5
 | `recent_exchanges`   | JSON      | Janela deslizante das últimas N interações (default N=10)                                         |
 | `state_updated_at`   | timestamp | Usado para TTL de `state` / `state_payload` (default 30 min)                                      |
 | `last_message_at`    | timestamp | Usado para TTL de `recent_exchanges` (default 2h)                                                 |
+
+### `authorized_user`
+
+Lista persistente de usuários do Telegram autorizados a falar com esta instância. Criada pela feature `15_cli_users`; quando há pelo menos uma linha, tem precedência sobre `AUTHORIZED_TELEGRAM_IDS` do `.env` ([PRD §7.5.6.7](./prd.md#7567-persistência-e-precedência-de-configuração)).
+
+| Campo              | Tipo      | Descrição                                            |
+| ------------------ | --------- | ---------------------------------------------------- |
+| `id`               | int       | PK auto-incremental                                  |
+| `telegram_user_id` | bigint    | UNIQUE NOT NULL — ID do usuário no Telegram          |
+| `label`            | string    | Nullable — rótulo amigável (`phone`, `tablet`, etc.) |
+| `created_at`       | timestamp | Quando o ID foi autorizado                           |
 
 ### `debate_session`
 
