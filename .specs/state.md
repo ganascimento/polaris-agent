@@ -73,7 +73,7 @@
 
 | #   | Feature                    | Status   | Depende        | Use cases | Notes                                                                                                                                           |
 | --- | -------------------------- | -------- | -------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 33  | tool_loader_dispatcher     | pendente | 10, 14, 41     | §5        | Function calling + 2-turn lazy loading (classifica grupo → carrega subset)                                                                      |
+| 33  | tool_loader_dispatcher     | pendente | 10, 14, 41, 42 | §5        | Function calling + 2-turn lazy loading (classifica grupo → carrega subset)                                                                      |
 | 34  | tools_expenses             | pendente | 03, 33         | §5        | `list_expenses`, `mark_expense_paid`, `update_expense_value`, `get_transactions`, `get_spend_by_category`, `correct_transaction_category`, etc. |
 | 35  | tools_cards                | pendente | 03, 33         | §5        | `list_cards`, `add_card`, `list_invoices`, `list_purchases_active`, etc.                                                                        |
 | 36  | tools_forecasts            | pendente | 03, 33         | §5, §8    | `forecast_month_close`, `forecast_card_freed`, `get_pattern_insights`                                                                           |
