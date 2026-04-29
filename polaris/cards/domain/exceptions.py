@@ -15,3 +15,20 @@ class InvoiceNotReadyToCloseError(CardsDomainError):
             f"closing_date={closing_date_iso}, today={today_iso}"
         )
         self.invoice_id = invoice_id
+
+
+class InvalidCreditCardError(CardsDomainError):
+    pass
+
+
+class InvalidPurchaseError(CardsDomainError):
+    pass
+
+
+class CardClosingDayAlreadySetError(CardsDomainError):
+    def __init__(self, current: int, attempted: int):
+        super().__init__(
+            f"closing_day already {current}; refusing to overwrite with {attempted}"
+        )
+        self.current = current
+        self.attempted = attempted

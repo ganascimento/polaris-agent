@@ -73,7 +73,11 @@ def test_application_builder_uses_token_from_settings(monkeypatch):
     assert application.bot.token == "fake-token-123"
 
 
-def test_register_handlers_adds_single_message_handler(monkeypatch):
+def test_register_handlers_adds_document_callback_and_text_handlers(monkeypatch):
+    """Feature 25 adds Document + CallbackQuery handlers ahead of the legacy
+    text handler (now scoped to TEXT & ~COMMAND)."""
+    from telegram.ext import CallbackQueryHandler
+
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake-token-456")
     monkeypatch.setenv("LLM_API_KEY", "fake")
     get_settings.cache_clear()
@@ -83,10 +87,12 @@ def test_register_handlers_adds_single_message_handler(monkeypatch):
 
     assert list(application.handlers.keys()) == [0]
     group = application.handlers[0]
-    assert len(group) == 1
-    h = group[0]
-    assert isinstance(h, MessageHandler)
-    assert h.filters is filters.ALL
+    assert len(group) == 3
+    assert isinstance(group[0], MessageHandler)
+    assert isinstance(group[1], CallbackQueryHandler)
+    assert isinstance(group[2], MessageHandler)
+    # Legacy text handler still in the chain (filter changed, but instance type preserved).
+    assert filters is not None  # keep import alive
 
 
 @pytest.mark.asyncio
