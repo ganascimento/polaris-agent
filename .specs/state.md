@@ -49,11 +49,11 @@
 | 20 | parser_invoice                     | pendente | 10, 14         | §3        | Parser PDF de fatura: linhas com `description`, `value`, `installment_current/total`, `last_installment_month`; extrai `closing_date` e popula `credit_card.closing_day` se vazio |
 | 21 | parser_statement                   | pendente | 10, 14         | §3        | Parser PDF/CSV de extrato; preenche `00:00` quando só data         |
 | 22 | delta_sync_spreadsheet             | pendente | 19, 04         | §3        | Embeddings semânticos contra `fixed_expense_template`; ambíguo → pergunta no chat |
-| 23 | invoice_purchase_matching          | pendente | 20, 04         | §3        | `(card_id, lower(description), installments_total, first_installment_month)` + fallback embeddings + ambíguo → pergunta |
-| 24 | statement_entry_matching           | pendente | 21, 04         | §3        | Match débito → `fixed_expense_entry` em aberto (marca `paid_at`); dedup `bank_transaction` por `external_id` ou `(occurred_at, value, description)` |
-| 25 | ingestion_inline_confirmation      | pendente | 07, 22, 23, 24 | §3        | Botões inline pra match/duplicata/categoria; usuário confirma antes de persistir |
-| 26 | ingestion_log                      | pendente | 03             | §3        | Registro com `parsed_count`, `flagged_count`, `validation_status`   |
-| 27 | monthly_materialization            | pendente | 03, 04         | §3        | Função idempotente `template → entry` no dia 1 (registro no scheduler é parte de `49`) |
+| 23 | invoice_purchase_matching          | pendente | 20, 22, 04     | §3        | `(card_id, lower(description), installments_total, first_installment_month)` + fallback embeddings + ambíguo → pergunta |
+| 24 | statement_entry_matching           | pendente | 21, 22, 04     | §3        | Match débito → `fixed_expense_entry` em aberto (marca `paid_at`); dedup `bank_transaction` por `external_id` ou `(occurred_at, value, description)` |
+| 25 | ingestion_inline_confirmation      | pendente | 08, 22, 23, 24 | §3        | Botões inline pra match/duplicata/categoria; usuário confirma antes de persistir |
+| 26 | ingestion_log                      | pendente | 03, 09, 25     | §3        | Registro com `parsed_count`, `flagged_count`, `validation_status`   |
+| 27 | monthly_materialization            | pendente | 04, 24         | §3        | Função idempotente `template → entry` no dia 1 (registro no scheduler é parte de `49`) |
 
 ---
 
