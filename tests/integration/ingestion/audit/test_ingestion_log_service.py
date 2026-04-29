@@ -78,9 +78,7 @@ def test_record_falls_back_to_unknown_on_config_failure(
     def boom(self):
         raise RuntimeError("no config")
 
-    monkeypatch.setattr(
-        "polaris.llm.service.LLMConfigService.load_or_default", boom
-    )
+    monkeypatch.setattr("polaris.llm.service.LLMConfigService.load_or_default", boom)
     log = IngestionLogService(integration_db_session).record(
         uploaded_file_ref="/tmp/x.csv",
         parsed_count=1,
@@ -105,9 +103,7 @@ def test_does_not_commit(integration_db_session: Session):
         flagged_count=0,
     )
     integration_db_session.rollback()
-    count = integration_db_session.scalar(
-        select(func.count()).select_from(IngestionLogModel)
-    )
+    count = integration_db_session.scalar(select(func.count()).select_from(IngestionLogModel))
     assert count == 0
 
 
@@ -118,9 +114,7 @@ def test_caller_commit_persists(integration_db_session: Session):
         flagged_count=0,
     )
     integration_db_session.commit()
-    count = integration_db_session.scalar(
-        select(func.count()).select_from(IngestionLogModel)
-    )
+    count = integration_db_session.scalar(select(func.count()).select_from(IngestionLogModel))
     assert count == 1
 
 

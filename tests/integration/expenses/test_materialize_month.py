@@ -74,9 +74,7 @@ def test_idempotent_re_run_does_not_duplicate(integration_db_session: Session):
     second = service.materialize_month("2026-04")
     assert len(second.created) == 0
     assert second.skipped_existing == 1
-    count = integration_db_session.scalar(
-        select(func.count()).select_from(FixedExpenseEntryModel)
-    )
+    count = integration_db_session.scalar(select(func.count()).select_from(FixedExpenseEntryModel))
     assert count == 1
 
 
@@ -108,9 +106,7 @@ def test_due_date_clamped_for_february(integration_db_session: Session):
 
 
 def test_denormalises_description_and_category(integration_db_session: Session):
-    template_id = _seed_template(
-        integration_db_session, description="Aluguel original"
-    )
+    template_id = _seed_template(integration_db_session, description="Aluguel original")
     service = ExpensesService(integration_db_session)
     service.materialize_month("2026-04")
     integration_db_session.flush()
@@ -126,9 +122,7 @@ def test_denormalises_description_and_category(integration_db_session: Session):
     # description, but the previously persisted entry stays unchanged.
     service.materialize_month("2026-05")
     rows = integration_db_session.scalars(
-        select(FixedExpenseEntryModel).where(
-            FixedExpenseEntryModel.template_id == template_id
-        )
+        select(FixedExpenseEntryModel).where(FixedExpenseEntryModel.template_id == template_id)
     ).all()
     descriptions = {(r.reference_month, r.description) for r in rows}
     assert descriptions == {
@@ -161,9 +155,7 @@ def test_does_not_commit(integration_db_session: Session):
     service = ExpensesService(integration_db_session)
     service.materialize_month("2026-04")
     integration_db_session.rollback()
-    count = integration_db_session.scalar(
-        select(func.count()).select_from(FixedExpenseEntryModel)
-    )
+    count = integration_db_session.scalar(select(func.count()).select_from(FixedExpenseEntryModel))
     assert count == 0
 
 
@@ -172,9 +164,7 @@ def test_caller_commit_persists(integration_db_session: Session):
     service = ExpensesService(integration_db_session)
     service.materialize_month("2026-04")
     integration_db_session.commit()
-    count = integration_db_session.scalar(
-        select(func.count()).select_from(FixedExpenseEntryModel)
-    )
+    count = integration_db_session.scalar(select(func.count()).select_from(FixedExpenseEntryModel))
     assert count == 1
 
 
@@ -223,9 +213,7 @@ def test_run_monthly_materialization_creates_session_and_commits():
     run_monthly_materialization(today=date(2026, 4, 1))
 
     with _engine_module.get_session() as session:
-        count = session.scalar(
-            select(func.count()).select_from(FixedExpenseEntryModel)
-        )
+        count = session.scalar(select(func.count()).select_from(FixedExpenseEntryModel))
         assert count == 1
 
 
@@ -243,15 +231,11 @@ def test_run_monthly_materialization_rolls_back_on_exception(monkeypatch):
     def boom(self, reference_month, *, now=None):
         raise RuntimeError("simulated failure")
 
-    monkeypatch.setattr(
-        "polaris.expenses.service.ExpensesService.materialize_month", boom
-    )
+    monkeypatch.setattr("polaris.expenses.service.ExpensesService.materialize_month", boom)
 
     with pytest.raises(RuntimeError, match="simulated failure"):
         run_monthly_materialization(today=date(2026, 4, 1))
 
     with _engine_module.get_session() as session:
-        count = session.scalar(
-            select(func.count()).select_from(FixedExpenseEntryModel)
-        )
+        count = session.scalar(select(func.count()).select_from(FixedExpenseEntryModel))
         assert count == 0

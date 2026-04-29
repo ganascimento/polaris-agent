@@ -60,9 +60,7 @@ class LLMEmbedder:
         self.model = model
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        raise NotImplementedError(
-            "LLMEmbedder activation pending — use HashingEmbedder for MVP"
-        )
+        raise NotImplementedError("LLMEmbedder activation pending — use HashingEmbedder for MVP")
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:

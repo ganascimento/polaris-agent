@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from polaris.cards.domain.credit_card import CreditCard
@@ -12,7 +12,7 @@ from polaris.cards.mapper import (
     InvoiceLineMapper,
     InvoiceMapper,
 )
-from polaris.db.enums import InvoiceStatus
+from polaris.db.enums import InvoiceStatus, SubscriptionSubcategory
 from polaris.db.models.credit_card import CreditCardModel
 from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
 from polaris.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
@@ -42,9 +42,7 @@ class InvoiceRepository:
         self._session.flush()
         return invoice
 
-    def find_by_card_and_month(
-        self, card_id: str, reference_month: str
-    ) -> Invoice | None:
+    def find_by_card_and_month(self, card_id: str, reference_month: str) -> Invoice | None:
         row = self._session.scalar(
             select(CreditCardInvoiceModel).where(
                 CreditCardInvoiceModel.card_id == card_id,
@@ -158,11 +156,25 @@ class CreditCardPurchaseRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
+    def find_by_id(self, purchase_id: str) -> CreditCardPurchase | None:
+        row = self._session.get(CreditCardPurchaseModel, purchase_id)
+        return CreditCardPurchaseMapper.to_entity(row) if row else None
+
+    def set_subscription_subcategory(
+        self,
+        purchase_id: str,
+        subcategory: SubscriptionSubcategory | None,
+    ) -> None:
+        self._session.execute(
+            update(CreditCardPurchaseModel)
+            .where(CreditCardPurchaseModel.id == purchase_id)
+            .values(subscription_subcategory=subcategory)
+        )
+        self._session.flush()
+
     def list_by_card(self, card_id: str) -> list[CreditCardPurchase]:
         rows = self._session.scalars(
-            select(CreditCardPurchaseModel).where(
-                CreditCardPurchaseModel.card_id == card_id
-            )
+            select(CreditCardPurchaseModel).where(CreditCardPurchaseModel.card_id == card_id)
         ).all()
         return [CreditCardPurchaseMapper.to_entity(r) for r in rows]
 
@@ -197,15 +209,19 @@ class CreditCardPurchaseRepository:
     def upsert(self, purchase: CreditCardPurchase) -> CreditCardPurchase:
         """Idempotent persist by
         `(card_id, lower(description), installments_total, first_installment_month)`.
+
+        Preserves an already-classified `category` across re-uploads: if the
+        existing row has a non-default category, it overrides whatever the
+        incoming `purchase` carries (which is typically the parser default
+        `"other"`). The classifier (feature 29) replaces `"other"` with a real
+        value; re-running ingestion must not undo that.
         """
         existing = self._session.scalar(
             select(CreditCardPurchaseModel).where(
                 CreditCardPurchaseModel.card_id == purchase.card_id,
-                func.lower(CreditCardPurchaseModel.description)
-                == purchase.description.lower(),
+                func.lower(CreditCardPurchaseModel.description) == purchase.description.lower(),
                 CreditCardPurchaseModel.installments_total == purchase.installments_total,
-                CreditCardPurchaseModel.first_installment_month
-                == purchase.first_installment_month,
+                CreditCardPurchaseModel.first_installment_month == purchase.first_installment_month,
             )
         )
         if existing is None:
@@ -216,6 +232,8 @@ class CreditCardPurchaseRepository:
             return CreditCardPurchaseMapper.to_entity(row)
         if purchase.id is None:
             purchase.id = existing.id
+        if existing.category != "other":
+            purchase.category = existing.category
         CreditCardPurchaseMapper.to_model(purchase, row=existing)
         self._session.flush()
         return CreditCardPurchaseMapper.to_entity(existing)

@@ -24,9 +24,7 @@ def confirm_classification_keyboard(token: str) -> InlineKeyboardMarkup:
     )
 
 
-def select_card_keyboard(
-    token: str, cards: list[tuple[str, str]]
-) -> InlineKeyboardMarkup:
+def select_card_keyboard(token: str, cards: list[tuple[str, str]]) -> InlineKeyboardMarkup:
     """One row per card (label, id) + 'Cadastrar novo' + 'Cancelar'."""
     rows = [
         [
@@ -90,9 +88,7 @@ def select_match_keyboard(
     return InlineKeyboardMarkup(rows)
 
 
-def select_no_match_keyboard(
-    token: str, candidates: list[tuple[str, str]]
-) -> InlineKeyboardMarkup:
+def select_no_match_keyboard(token: str, candidates: list[tuple[str, str]]) -> InlineKeyboardMarkup:
     """Like `select_match_keyboard` but the secondary action says
     'Não casar (é gasto pontual)' instead of 'Criar novo'."""
     rows = [

@@ -96,7 +96,5 @@ class IngestionLogService:
             config = LLMConfigService(self._session).load_or_default()
             return config.model
         except Exception:
-            logger.debug(
-                "ingestion_log: LLMConfigService unavailable; falling back to 'unknown'"
-            )
+            logger.debug("ingestion_log: LLMConfigService unavailable; falling back to 'unknown'")
             return "unknown"

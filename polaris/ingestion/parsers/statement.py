@@ -121,9 +121,7 @@ def _validate_transaction(
     )
 
 
-def _load_content(
-    path: Path, mime_type: str | None
-) -> tuple[str, Literal["pdf_text", "csv_text"]]:
+def _load_content(path: Path, mime_type: str | None) -> tuple[str, Literal["pdf_text", "csv_text"]]:
     """Dispatch by extension/MIME. Returns `(text, kind)`.
 
     Raises `StatementParseError` for unsupported extensions and propagates

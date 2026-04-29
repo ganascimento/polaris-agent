@@ -31,13 +31,9 @@ def _entity(
     )
 
 
-def test_upsert_dedup_by_external_id(
-    integration_db_session: Session, ingestion_id: str
-):
+def test_upsert_dedup_by_external_id(integration_db_session: Session, ingestion_id: str):
     repo = BankTransactionRepository(integration_db_session)
-    first = repo.upsert(
-        _entity("Cinema", external_id="X1", ingestion_id=ingestion_id)
-    )
+    first = repo.upsert(_entity("Cinema", external_id="X1", ingestion_id=ingestion_id))
     second = repo.upsert(
         _entity(
             "Cinema HD",
@@ -49,28 +45,20 @@ def test_upsert_dedup_by_external_id(
     assert first.id == second.id
     assert second.description == "Cinema HD"
     assert second.value == Decimal("-110")
-    count = integration_db_session.scalar(
-        select(func.count()).select_from(BankTransactionModel)
-    )
+    count = integration_db_session.scalar(select(func.count()).select_from(BankTransactionModel))
     assert count == 1
 
 
-def test_upsert_without_external_id_inserts(
-    integration_db_session: Session, ingestion_id: str
-):
+def test_upsert_without_external_id_inserts(integration_db_session: Session, ingestion_id: str):
     repo = BankTransactionRepository(integration_db_session)
     repo.upsert(_entity("Cinema", ingestion_id=ingestion_id))
     repo.upsert(_entity("Cinema", ingestion_id=ingestion_id))
     # Both inserted (no UNIQUE applies when external_id is null)
-    count = integration_db_session.scalar(
-        select(func.count()).select_from(BankTransactionModel)
-    )
+    count = integration_db_session.scalar(select(func.count()).select_from(BankTransactionModel))
     assert count == 2
 
 
-def test_save_updates_in_place(
-    integration_db_session: Session, ingestion_id: str
-):
+def test_save_updates_in_place(integration_db_session: Session, ingestion_id: str):
     repo = BankTransactionRepository(integration_db_session)
     saved = repo.upsert(_entity("Cinema", ingestion_id=ingestion_id))
     saved.description = "Cinema XL"
@@ -80,9 +68,7 @@ def test_save_updates_in_place(
     assert persisted.description == "Cinema XL"
 
 
-def test_find_by_external_id(
-    integration_db_session: Session, ingestion_id: str
-):
+def test_find_by_external_id(integration_db_session: Session, ingestion_id: str):
     repo = BankTransactionRepository(integration_db_session)
     repo.upsert(_entity("Cinema", external_id="X1", ingestion_id=ingestion_id))
     found = repo.find_by_external_id("X1")
@@ -91,9 +77,7 @@ def test_find_by_external_id(
     assert repo.find_by_external_id("missing") is None
 
 
-def test_find_by_natural_key(
-    integration_db_session: Session, ingestion_id: str
-):
+def test_find_by_natural_key(integration_db_session: Session, ingestion_id: str):
     repo = BankTransactionRepository(integration_db_session)
     moment = datetime(2026, 4, 28, 10, 0, tzinfo=UTC)
     repo.upsert(
@@ -109,14 +93,10 @@ def test_find_by_natural_key(
     assert repo.find_by_natural_key(moment, Decimal("-200"), "CINEMA") is None
 
 
-def test_list_for_dedup_window(
-    integration_db_session: Session, ingestion_id: str
-):
+def test_list_for_dedup_window(integration_db_session: Session, ingestion_id: str):
     repo = BankTransactionRepository(integration_db_session)
     base = datetime(2026, 4, 15, 10, 0, tzinfo=UTC)
-    inside = repo.upsert(
-        _entity("Inside", occurred_at=base, ingestion_id=ingestion_id)
-    )
+    inside = repo.upsert(_entity("Inside", occurred_at=base, ingestion_id=ingestion_id))
     repo.upsert(
         _entity(
             "Outside",

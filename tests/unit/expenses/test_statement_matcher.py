@@ -107,12 +107,8 @@ def test_duplicate_via_natural_key():
 
 def test_update_pending_via_external_id():
     moment = datetime(2026, 4, 28, 10, 0, tzinfo=UTC)
-    parsed = _parsed(
-        "Cinema HD", value=Decimal("-55"), occurred_at=moment, external_id="X1"
-    )
-    existing = _existing(
-        "Cinema", value=Decimal("-50"), occurred_at=moment, external_id="X1"
-    )
+    parsed = _parsed("Cinema HD", value=Decimal("-55"), occurred_at=moment, external_id="X1")
+    existing = _existing("Cinema", value=Decimal("-50"), occurred_at=moment, external_id="X1")
     decisions = plan_statement(
         parsed=[parsed],
         existing_transactions=[existing],

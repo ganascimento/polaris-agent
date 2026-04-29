@@ -113,9 +113,7 @@ def test_save_falls_back_to_upsert_when_id_missing(
     assert repo.find_by_description("Aluguel").id == saved.id
 
 
-def test_upsert_attaches_ingestion_id(
-    integration_db_session: Session, ingestion_id: str
-):
+def test_upsert_attaches_ingestion_id(integration_db_session: Session, ingestion_id: str):
     repo = FixedExpenseTemplateRepository(integration_db_session)
     saved = repo.upsert(_entity("Aluguel", ingestion_id=ingestion_id))
     assert saved.ingestion_id == ingestion_id

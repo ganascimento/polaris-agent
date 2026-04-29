@@ -254,9 +254,7 @@ def test_pending_question_when_card_ambiguous(
     # Disable the partial UNIQUE temporarily by raw insert; SQLite still
     # enforces it. Workaround: insert with NULL then update — but UNIQUE will
     # still fail. Cleanest path: drop the index for the test.
-    integration_db_session.execute(
-        select(CreditCardModel)
-    )  # no-op: keep linter happy
+    integration_db_session.execute(select(CreditCardModel))  # no-op: keep linter happy
     # Drop and recreate without UNIQUE so we can simulate ambiguity.
     integration_db_session.execute(
         __import__("sqlalchemy").text("DROP INDEX IF EXISTS uq_credit_card_last_four")
@@ -272,9 +270,7 @@ def test_pending_question_when_card_ambiguous(
     )
     integration_db_session.flush()
 
-    result = service.apply_invoice_parse(
-        _parse(_line("iPhone")), ingestion_id=ingestion_id
-    )
+    result = service.apply_invoice_parse(_parse(_line("iPhone")), ingestion_id=ingestion_id)
     assert result.pending_questions[0].kind == "card_ambiguous"
     assert len(result.pending_questions[0].candidates) == 2
     assert result.invoice is None
@@ -301,9 +297,7 @@ def test_selected_card_id_bypasses_last_four_ambiguity(
     assert result.invoice.card_id != card_a
 
 
-def test_pending_question_when_match_ambiguous(
-    integration_db_session: Session, ingestion_id: str
-):
+def test_pending_question_when_match_ambiguous(integration_db_session: Session, ingestion_id: str):
     card_id = _seed_card(integration_db_session, nickname="Personal", last_four="1234")
     purchase_repo = CreditCardPurchaseRepository(integration_db_session)
     from polaris.cards.domain.credit_card_purchase import CreditCardPurchase
@@ -422,19 +416,13 @@ def test_updates_last_installment_month_on_match(
         ),
         ingestion_id=ingestion_id,
     )
-    purchase = integration_db_session.scalars(
-        select(CreditCardPurchaseModel)
-    ).one()
+    purchase = integration_db_session.scalars(select(CreditCardPurchaseModel)).one()
     assert purchase.last_installment_month == "2027-01"
 
 
-def test_does_not_commit(
-    integration_db_session: Session, ingestion_id: str, service: CardsService
-):
+def test_does_not_commit(integration_db_session: Session, ingestion_id: str, service: CardsService):
     _seed_card(integration_db_session, nickname="Personal", last_four="1234")
-    service.apply_invoice_parse(
-        _parse(_line("iPhone")), ingestion_id=ingestion_id
-    )
+    service.apply_invoice_parse(_parse(_line("iPhone")), ingestion_id=ingestion_id)
     integration_db_session.rollback()
     invoice_count = integration_db_session.scalar(
         select(func.count()).select_from(CreditCardInvoiceModel)
@@ -446,9 +434,7 @@ def test_status_draft_for_new_invoice(
     integration_db_session: Session, ingestion_id: str, service: CardsService
 ):
     _seed_card(integration_db_session, nickname="Personal", last_four="1234")
-    result = service.apply_invoice_parse(
-        _parse(_line("iPhone")), ingestion_id=ingestion_id
-    )
+    result = service.apply_invoice_parse(_parse(_line("iPhone")), ingestion_id=ingestion_id)
     assert result.invoice.status == InvoiceStatus.draft
 
 
@@ -456,13 +442,9 @@ def test_preserves_status_closed_on_re_upload(
     integration_db_session: Session, ingestion_id: str, service: CardsService
 ):
     _seed_card(integration_db_session, nickname="Personal", last_four="1234")
-    result = service.apply_invoice_parse(
-        _parse(_line("iPhone")), ingestion_id=ingestion_id
-    )
+    result = service.apply_invoice_parse(_parse(_line("iPhone")), ingestion_id=ingestion_id)
     assert result.invoice is not None
-    invoice_row = integration_db_session.get(
-        CreditCardInvoiceModel, result.invoice.id
-    )
+    invoice_row = integration_db_session.get(CreditCardInvoiceModel, result.invoice.id)
     invoice_row.status = InvoiceStatus.closed
     integration_db_session.flush()
 

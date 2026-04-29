@@ -110,9 +110,7 @@ def test_skips_duplicates_silently(
     second = service.apply_statement_parse(parse, ingestion_id=ingestion_id)
     assert second.duplicates == 1
     assert second.created_transactions == []
-    count = integration_db_session.scalar(
-        select(func.count()).select_from(BankTransactionModel)
-    )
+    count = integration_db_session.scalar(select(func.count()).select_from(BankTransactionModel))
     assert count == 1
 
 
@@ -175,9 +173,7 @@ def test_matches_outflow_to_open_entry(
     assert len(result.entries_marked_paid) == 1
     persisted_entry = integration_db_session.get(FixedExpenseEntryModel, entry_id)
     assert persisted_entry.paid is True
-    persisted_tx = integration_db_session.scalars(
-        select(BankTransactionModel)
-    ).one()
+    persisted_tx = integration_db_session.scalars(select(BankTransactionModel)).one()
     assert persisted_tx.entry_id == entry_id
 
 
@@ -205,9 +201,7 @@ def test_does_not_match_inflow(
     assert persisted_entry.paid is False
 
 
-def test_pending_question_when_ambiguous(
-    integration_db_session: Session, ingestion_id: str
-):
+def test_pending_question_when_ambiguous(integration_db_session: Session, ingestion_id: str):
     moment = datetime(2026, 4, 27, 14, 0, tzinfo=UTC)
     _seed_entry(
         integration_db_session,
@@ -299,9 +293,7 @@ def test_does_not_commit(
         ingestion_id=ingestion_id,
     )
     integration_db_session.rollback()
-    count = integration_db_session.scalar(
-        select(func.count()).select_from(BankTransactionModel)
-    )
+    count = integration_db_session.scalar(select(func.count()).select_from(BankTransactionModel))
     assert count == 0
 
 
@@ -357,7 +349,5 @@ def test_entry_repo_list_open_within_excludes_paid(
         paid=True,
     )
     repo = FixedExpenseEntryRepository(integration_db_session)
-    open_entries = repo.list_open_within(
-        since=date(2026, 4, 1), until=date(2026, 4, 30)
-    )
+    open_entries = repo.list_open_within(since=date(2026, 4, 1), until=date(2026, 4, 30))
     assert {e.description for e in open_entries} == {"Aluguel"}

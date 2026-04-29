@@ -52,6 +52,11 @@ coverage.xml
 .DS_Store
 Thumbs.db
 desktop.ini
+*Zone.Identifier*
+
+# --- Claude local runtime ---
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
 
 # --- Polaris runtime data (dev local) ---
 data/

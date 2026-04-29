@@ -64,3 +64,17 @@ class LLMProvider(StrEnum):
 class CategoryCacheSource(StrEnum):
     llm = "llm"
     user_correction = "user_correction"
+
+
+class TransactionCategory(StrEnum):
+    housing = "housing"
+    food = "food"
+    transport = "transport"
+    health = "health"
+    education = "education"
+    leisure_and_personal = "leisure_and_personal"
+    subscriptions = "subscriptions"
+    debt_and_interest = "debt_and_interest"
+    income = "income"
+    investments = "investments"
+    other = "other"

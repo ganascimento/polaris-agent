@@ -62,22 +62,16 @@ def _patch_classifier(monkeypatch, category: str) -> None:
             confidence="high",
         )
 
-    monkeypatch.setattr(
-        "polaris.bot.handlers.file_handler.classify_file", fake_classify
-    )
+    monkeypatch.setattr("polaris.bot.handlers.file_handler.classify_file", fake_classify)
 
 
 def _patch_spreadsheet_parser(monkeypatch, rows) -> None:
     from polaris.ingestion.parsers.spreadsheet import SpreadsheetParseResult
 
     def fake_parse(*, path, original_name, session=None):
-        return SpreadsheetParseResult(
-            rows=rows, flagged=[], total_input_rows=len(rows)
-        )
+        return SpreadsheetParseResult(rows=rows, flagged=[], total_input_rows=len(rows))
 
-    monkeypatch.setattr(
-        "polaris.bot.handlers.callback_handler.parse_spreadsheet", fake_parse
-    )
+    monkeypatch.setattr("polaris.bot.handlers.callback_handler.parse_spreadsheet", fake_parse)
 
 
 # ── classify_and_save_state ──────────────────────────────────────────────
@@ -111,9 +105,7 @@ def test_classify_pdf_image_returns_friendly_message(tmp_path, monkeypatch):
     def fake_classify(*, path, mime_type, original_name, session=None):
         raise PdfImageError(chars_per_page=2.0, pages=4)
 
-    monkeypatch.setattr(
-        "polaris.bot.handlers.file_handler.classify_file", fake_classify
-    )
+    monkeypatch.setattr("polaris.bot.handlers.file_handler.classify_file", fake_classify)
 
     csv = _write_csv(tmp_path)
     reply, category = classify_and_save_state(
@@ -133,9 +125,7 @@ def test_classify_unknown_file_returns_friendly_message(tmp_path, monkeypatch):
     def fake_classify(*, path, mime_type, original_name, session=None):
         raise UnknownFileError("LLM gave up")
 
-    monkeypatch.setattr(
-        "polaris.bot.handlers.file_handler.classify_file", fake_classify
-    )
+    monkeypatch.setattr("polaris.bot.handlers.file_handler.classify_file", fake_classify)
 
     csv = _write_csv(tmp_path)
     reply, category = classify_and_save_state(
@@ -190,9 +180,7 @@ def test_confirm_spreadsheet_persists_and_resets(tmp_path, monkeypatch):
         session.commit()
 
     with get_session() as session:
-        reply, candidates = confirm_classification(
-            session, telegram_user_id=42, payload=payload
-        )
+        reply, candidates = confirm_classification(session, telegram_user_id=42, payload=payload)
         session.commit()
 
     assert candidates is None
@@ -279,9 +267,7 @@ def test_confirm_spreadsheet_with_pending_does_not_finalise(tmp_path, monkeypatc
     }
 
     with get_session() as session:
-        reply, candidates = confirm_classification(
-            session, telegram_user_id=42, payload=payload
-        )
+        reply, candidates = confirm_classification(session, telegram_user_id=42, payload=payload)
         session.commit()
 
     assert candidates is not None
@@ -355,11 +341,7 @@ async def test_handle_callback_uses_updated_payload_for_resolution_keyboard(monk
     await handle_callback(update, MagicMock())
 
     markup = query.edit_message_text.await_args.kwargs["reply_markup"]
-    labels = [
-        button.text
-        for row in markup.inline_keyboard
-        for button in row
-    ]
+    labels = [button.text for row in markup.inline_keyboard for button in row]
     assert "➕ Cadastrar novo cartão" in labels
 
 

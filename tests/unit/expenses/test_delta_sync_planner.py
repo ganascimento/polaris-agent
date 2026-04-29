@@ -58,9 +58,7 @@ class FakeEmbedder:
 
 def test_create_when_no_existing_templates():
     rows = [_row("Aluguel", value=Decimal("2500"))]
-    decisions = plan_delta(
-        parsed_rows=rows, existing_templates=[], embedder=FakeEmbedder({})
-    )
+    decisions = plan_delta(parsed_rows=rows, existing_templates=[], embedder=FakeEmbedder({}))
     assert len(decisions) == 1
     assert decisions[0].action == "create"
     assert decisions[0].parsed_row is rows[0]
@@ -69,9 +67,7 @@ def test_create_when_no_existing_templates():
 def test_noop_when_exact_match_same_value():
     tpl = _template("Aluguel", default_value=Decimal("2500"))
     rows = [_row("Aluguel", value=Decimal("2500"))]
-    decisions = plan_delta(
-        parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({})
-    )
+    decisions = plan_delta(parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({}))
     assert len(decisions) == 1
     assert decisions[0].action == "noop"
     assert decisions[0].existing_template is tpl
@@ -80,9 +76,7 @@ def test_noop_when_exact_match_same_value():
 def test_update_value_when_exact_match_different_value():
     tpl = _template("Aluguel", default_value=Decimal("2500"))
     rows = [_row("Aluguel", value=Decimal("2700"))]
-    decisions = plan_delta(
-        parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({})
-    )
+    decisions = plan_delta(parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({}))
     assert len(decisions) == 1
     assert decisions[0].action == "update_value"
     assert decisions[0].existing_template is tpl
@@ -91,9 +85,7 @@ def test_update_value_when_exact_match_different_value():
 def test_exact_match_is_case_insensitive():
     tpl = _template("Aluguel", default_value=Decimal("2500"))
     rows = [_row("aluguel", value=Decimal("2500"))]
-    decisions = plan_delta(
-        parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({})
-    )
+    decisions = plan_delta(parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({}))
     assert decisions[0].action == "noop"
 
 
@@ -102,9 +94,7 @@ def test_exact_match_inactive_template_yields_noop():
     the spreadsheet stays inactive — operator must reactivate explicitly."""
     tpl = _template("Aluguel", active=False)
     rows = [_row("Aluguel")]
-    decisions = plan_delta(
-        parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({})
-    )
+    decisions = plan_delta(parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({}))
     assert decisions[0].action == "noop"
     assert decisions[0].existing_template is tpl
 
@@ -121,9 +111,7 @@ def test_update_value_via_fuzzy_match():
             "aluguel": [0.95, 0.31],  # cosine ≈ 0.95
         }
     )
-    decisions = plan_delta(
-        parsed_rows=rows, existing_templates=[tpl], embedder=embedder
-    )
+    decisions = plan_delta(parsed_rows=rows, existing_templates=[tpl], embedder=embedder)
     assert len(decisions) == 1
     assert decisions[0].action == "update_value"
     assert decisions[0].existing_template is tpl
@@ -134,12 +122,8 @@ def test_update_value_via_fuzzy_match():
 def test_noop_via_fuzzy_match_same_value():
     tpl = _template("aluguel", default_value=Decimal("2500"))
     rows = [_row("aluguel apto", value=Decimal("2500"))]
-    embedder = FakeEmbedder(
-        {"aluguel apto": [1.0, 0.0], "aluguel": [0.95, 0.31]}
-    )
-    decisions = plan_delta(
-        parsed_rows=rows, existing_templates=[tpl], embedder=embedder
-    )
+    embedder = FakeEmbedder({"aluguel apto": [1.0, 0.0], "aluguel": [0.95, 0.31]})
+    decisions = plan_delta(parsed_rows=rows, existing_templates=[tpl], embedder=embedder)
     assert decisions[0].action == "noop"
 
 
@@ -156,9 +140,7 @@ def test_ambiguous_when_two_candidates_close_in_similarity():
             "Internet pacote pro": [0.76, 0.6499],  # cosine ≈ 0.76
         }
     )
-    decisions = plan_delta(
-        parsed_rows=rows, existing_templates=[tpl_a, tpl_b], embedder=embedder
-    )
+    decisions = plan_delta(parsed_rows=rows, existing_templates=[tpl_a, tpl_b], embedder=embedder)
     # one ambiguous + two disable (templates not matched & active)
     actions = sorted(d.action for d in decisions)
     assert actions == ["ambiguous", "disable", "disable"]
@@ -175,9 +157,7 @@ def test_create_when_top_similarity_below_ambiguous_threshold():
     tpl = _template("aluguel")
     rows = [_row("netflix")]
     embedder = FakeEmbedder({"netflix": [1.0, 0.0], "aluguel": [0.0, 1.0]})
-    decisions = plan_delta(
-        parsed_rows=rows, existing_templates=[tpl], embedder=embedder
-    )
+    decisions = plan_delta(parsed_rows=rows, existing_templates=[tpl], embedder=embedder)
     create = next(d for d in decisions if d.action == "create")
     assert create.parsed_row is rows[0]
 
@@ -210,9 +190,7 @@ def test_fuzzy_match_with_close_runner_up_falls_back_to_ambiguous():
 
 def test_disable_when_template_missing_from_parse():
     tpl = _template("Aluguel")
-    decisions = plan_delta(
-        parsed_rows=[], existing_templates=[tpl], embedder=FakeEmbedder({})
-    )
+    decisions = plan_delta(parsed_rows=[], existing_templates=[tpl], embedder=FakeEmbedder({}))
     assert len(decisions) == 1
     assert decisions[0].action == "disable"
     assert decisions[0].existing_template is tpl
@@ -220,9 +198,7 @@ def test_disable_when_template_missing_from_parse():
 
 def test_noop_disable_when_already_inactive():
     tpl = _template("Aluguel", active=False)
-    decisions = plan_delta(
-        parsed_rows=[], existing_templates=[tpl], embedder=FakeEmbedder({})
-    )
+    decisions = plan_delta(parsed_rows=[], existing_templates=[tpl], embedder=FakeEmbedder({}))
     assert decisions[0].action == "noop"
 
 

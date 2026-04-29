@@ -116,9 +116,7 @@ def test_match_purchase_via_exact():
 
 def test_match_purchase_via_fuzzy():
     purchase = _purchase("iPhone")
-    embedder = FakeEmbedder(
-        {"iphone novo": [1.0, 0.0], "iPhone": [0.95, 0.31]}
-    )
+    embedder = FakeEmbedder({"iphone novo": [1.0, 0.0], "iPhone": [0.95, 0.31]})
     decisions = match_invoice_lines(
         parsed_lines=[
             _line(

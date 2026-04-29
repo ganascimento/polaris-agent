@@ -134,9 +134,7 @@ class ExpensesService:
                 t.disable(effective_now)
                 saved = self._repo.save(t)
                 result.disabled.append(saved)
-                logger.info(
-                    "delta_sync: disabled template description={}", t.description
-                )
+                logger.info("delta_sync: disabled template description={}", t.description)
 
             elif d.action == "noop":
                 if d.existing_template is not None:
@@ -187,9 +185,7 @@ class ExpensesService:
         dates = [t.occurred_at.date() for t in parse.transactions]
         entry_since = min(dates) - timedelta(days=5)
         entry_until = max(dates) + timedelta(days=5)
-        open_entries = entry_repo.list_open_within(
-            since=entry_since, until=entry_until
-        )
+        open_entries = entry_repo.list_open_within(since=entry_since, until=entry_until)
 
         narrow_parsed = [
             MatcherParsedTransaction(
@@ -249,9 +245,7 @@ class ExpensesService:
                 )
                 continue
 
-            entry_id = (
-                decision.entry_match.id if decision.entry_match is not None else None
-            )
+            entry_id = decision.entry_match.id if decision.entry_match is not None else None
             persisted = self._persist_transaction(
                 tx_repo=tx_repo,
                 parsed=tx,

@@ -30,13 +30,9 @@ class FixedExpenseTemplate:
             raise InvalidTemplateError("description is required")
         self.description = self.description.strip()
         if not 1 <= self.due_day <= 31:
-            raise InvalidTemplateError(
-                f"due_day must be in 1..31, got {self.due_day}"
-            )
+            raise InvalidTemplateError(f"due_day must be in 1..31, got {self.due_day}")
         if self.default_value <= 0:
-            raise InvalidTemplateError(
-                f"default_value must be positive, got {self.default_value}"
-            )
+            raise InvalidTemplateError(f"default_value must be positive, got {self.default_value}")
         if self.kind is ExpenseKind.long_term and self.commitment_id is None:
             raise InvalidTemplateError("long_term kind requires commitment_id")
 

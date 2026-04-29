@@ -87,9 +87,7 @@ def plan_delta(
             )
         else:
             decisions.append(
-                DeltaDecision(
-                    action="update_value", parsed_row=row, existing_template=existing
-                )
+                DeltaDecision(action="update_value", parsed_row=row, existing_template=existing)
             )
 
     # 2) fuzzy match via embeddings (single batch call)

@@ -21,9 +21,7 @@ from polaris.db.models.conversation_session import ConversationSessionModel
 DEFAULT_TTL = timedelta(minutes=30)
 
 
-def get_or_create_session(
-    session: Session, telegram_user_id: int
-) -> ConversationSessionModel:
+def get_or_create_session(session: Session, telegram_user_id: int) -> ConversationSessionModel:
     row = session.get(ConversationSessionModel, telegram_user_id)
     if row is None:
         row = ConversationSessionModel(
@@ -53,9 +51,7 @@ def set_state(
     session.flush()
 
 
-def reset_to_idle(
-    session: Session, telegram_user_id: int, *, now: datetime | None = None
-) -> None:
+def reset_to_idle(session: Session, telegram_user_id: int, *, now: datetime | None = None) -> None:
     set_state(
         session,
         telegram_user_id,

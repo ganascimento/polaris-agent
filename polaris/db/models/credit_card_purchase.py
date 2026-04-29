@@ -24,6 +24,9 @@ class CreditCardPurchaseModel(Base):
     installments_total: Mapped[int] = mapped_column(Integer, nullable=False)
     first_installment_month: Mapped[str] = mapped_column(String(7), nullable=False)
     last_installment_month: Mapped[str] = mapped_column(String(7), nullable=False)
+    category: Mapped[str] = mapped_column(
+        String, nullable=False, default="other", server_default="other"
+    )
     subscription_subcategory: Mapped[SubscriptionSubcategory | None] = mapped_column(
         SQLEnum(SubscriptionSubcategory, name="subscription_subcategory"), nullable=True
     )

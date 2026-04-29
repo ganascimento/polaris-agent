@@ -28,9 +28,7 @@ class CreditCard:
                 )
             self.last_four_digits = digits
         if self.closing_day is not None and not 1 <= self.closing_day <= 31:
-            raise InvalidCreditCardError(
-                f"closing_day must be in 1..31, got {self.closing_day}"
-            )
+            raise InvalidCreditCardError(f"closing_day must be in 1..31, got {self.closing_day}")
 
     def set_closing_day(self, day: int) -> bool:
         if not 1 <= day <= 31:

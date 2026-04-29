@@ -31,8 +31,6 @@ def run_monthly_materialization(*, today: date | None = None) -> None:
             ExpensesService(session).materialize_month(reference_month)
             session.commit()
         except Exception:
-            logger.exception(
-                "monthly_materialization: rollback for {}", reference_month
-            )
+            logger.exception("monthly_materialization: rollback for {}", reference_month)
             session.rollback()
             raise

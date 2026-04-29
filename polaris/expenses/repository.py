@@ -1,9 +1,10 @@
 from datetime import date, datetime
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
+from polaris.db.enums import SubscriptionSubcategory
 from polaris.db.models.bank_transaction import BankTransactionModel
 from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
 from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
@@ -23,15 +24,29 @@ class FixedExpenseTemplateRepository:
 
     def list_active(self) -> list[FixedExpenseTemplate]:
         rows = self._session.scalars(
-            select(FixedExpenseTemplateModel).where(
-                FixedExpenseTemplateModel.active.is_(True)
-            )
+            select(FixedExpenseTemplateModel).where(FixedExpenseTemplateModel.active.is_(True))
         ).all()
         return [FixedExpenseTemplateMapper.to_entity(r) for r in rows]
 
     def list_all(self) -> list[FixedExpenseTemplate]:
         rows = self._session.scalars(select(FixedExpenseTemplateModel)).all()
         return [FixedExpenseTemplateMapper.to_entity(r) for r in rows]
+
+    def find_by_id(self, template_id: str) -> FixedExpenseTemplate | None:
+        row = self._session.get(FixedExpenseTemplateModel, template_id)
+        return FixedExpenseTemplateMapper.to_entity(row) if row else None
+
+    def set_subscription_subcategory(
+        self,
+        template_id: str,
+        subcategory: SubscriptionSubcategory | None,
+    ) -> None:
+        self._session.execute(
+            update(FixedExpenseTemplateModel)
+            .where(FixedExpenseTemplateModel.id == template_id)
+            .values(subscription_subcategory=subcategory)
+        )
+        self._session.flush()
 
     def find_by_description(self, description: str) -> FixedExpenseTemplate | None:
         row = self._session.scalar(
@@ -52,8 +67,7 @@ class FixedExpenseTemplateRepository:
         """
         existing_row = self._session.scalar(
             select(FixedExpenseTemplateModel).where(
-                func.lower(FixedExpenseTemplateModel.description)
-                == template.description.lower()
+                func.lower(FixedExpenseTemplateModel.description) == template.description.lower()
             )
         )
         if existing_row is None:
@@ -94,9 +108,7 @@ class BankTransactionRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def list_for_dedup_window(
-        self, *, since: datetime, until: datetime
-    ) -> list[BankTransaction]:
+    def list_for_dedup_window(self, *, since: datetime, until: datetime) -> list[BankTransaction]:
         rows = self._session.scalars(
             select(BankTransactionModel).where(
                 BankTransactionModel.occurred_at >= since,
@@ -107,9 +119,7 @@ class BankTransactionRepository:
 
     def find_by_external_id(self, external_id: str) -> BankTransaction | None:
         row = self._session.scalar(
-            select(BankTransactionModel).where(
-                BankTransactionModel.external_id == external_id
-            )
+            select(BankTransactionModel).where(BankTransactionModel.external_id == external_id)
         )
         return BankTransactionMapper.to_entity(row) if row else None
 
@@ -169,9 +179,7 @@ class FixedExpenseEntryRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def list_open_within(
-        self, *, since: date, until: date
-    ) -> list[FixedExpenseEntry]:
+    def list_open_within(self, *, since: date, until: date) -> list[FixedExpenseEntry]:
         rows = self._session.scalars(
             select(FixedExpenseEntryModel).where(
                 FixedExpenseEntryModel.paid.is_(False),
@@ -203,9 +211,7 @@ class FixedExpenseEntryRepository:
         self._session.flush()
         return FixedExpenseEntryMapper.to_entity(existing)
 
-    def list_for_reference_month(
-        self, reference_month: str
-    ) -> list[FixedExpenseEntry]:
+    def list_for_reference_month(self, reference_month: str) -> list[FixedExpenseEntry]:
         rows = self._session.scalars(
             select(FixedExpenseEntryModel).where(
                 FixedExpenseEntryModel.reference_month == reference_month
@@ -213,9 +219,7 @@ class FixedExpenseEntryRepository:
         ).all()
         return [FixedExpenseEntryMapper.to_entity(r) for r in rows]
 
-    def upsert_or_skip(
-        self, entry: FixedExpenseEntry
-    ) -> tuple[FixedExpenseEntry, bool]:
+    def upsert_or_skip(self, entry: FixedExpenseEntry) -> tuple[FixedExpenseEntry, bool]:
         """Insert-or-skip by `(template_id, reference_month)` (partial UNIQUE).
 
         Returns `(entity, created_flag)`. When the row already exists,
@@ -268,7 +272,6 @@ class FixedExpenseEntryRepository:
         )
         if row is None:
             raise RuntimeError(
-                "upsert_or_skip lost the row right after insert; "
-                "did the entity have a clean id?"
+                "upsert_or_skip lost the row right after insert; did the entity have a clean id?"
             )
         return FixedExpenseEntryMapper.to_entity(row), True

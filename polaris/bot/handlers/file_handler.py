@@ -106,9 +106,7 @@ def classify_and_save_state(
                     session=session,
                 )
             except PdfImageError as exc:
-                logger.warning(
-                    "file_handler: PDF image rejected for {}", original_name
-                )
+                logger.warning("file_handler: PDF image rejected for {}", original_name)
                 session.rollback()
                 _record_failure(
                     persisted_path=persisted_path,
@@ -116,9 +114,7 @@ def classify_and_save_state(
                 )
                 return PDF_IMAGE_REJECTED, None
             except UnknownFileError as exc:
-                logger.warning(
-                    "file_handler: unknown file rejected for {}", original_name
-                )
+                logger.warning("file_handler: unknown file rejected for {}", original_name)
                 session.rollback()
                 _record_failure(
                     persisted_path=persisted_path,
@@ -156,21 +152,15 @@ def classify_and_save_state(
                 payload=payload,
             )
             session.commit()
-            logger.info(
-                "file_handler: classified {} as {}", original_name, category
-            )
-            reply = CONFIRM_CLASSIFICATION_TEMPLATE.format(
-                category=_category_label(category)
-            )
+            logger.info("file_handler: classified {} as {}", original_name, category)
+            reply = CONFIRM_CLASSIFICATION_TEMPLATE.format(category=_category_label(category))
             return reply, category
     except Exception:
         logger.exception("file_handler: classification failed")
         raise
 
 
-async def handle_document(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """PTB entry point. Downloads the document, runs `classify_and_save_state`,
     and replies with the confirmation keyboard (or a rejection message)."""
     if not authorize_or_log(update):

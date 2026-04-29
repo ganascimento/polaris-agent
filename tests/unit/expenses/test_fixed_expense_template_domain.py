@@ -147,6 +147,4 @@ def test_domain_module_does_not_import_sqlalchemy_directly():
 
     src = open(mod.__file__).read()
     for forbidden in ("sqlalchemy", "pydantic", "langchain"):
-        assert forbidden not in src.lower(), (
-            f"domain module unexpectedly references {forbidden!r}"
-        )
+        assert forbidden not in src.lower(), f"domain module unexpectedly references {forbidden!r}"

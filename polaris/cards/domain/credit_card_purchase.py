@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 
 from polaris.cards.domain.exceptions import InvalidPurchaseError
+from polaris.classification.taxonomy import coerce_category
 from polaris.db.enums import SubscriptionSubcategory
 
 
@@ -18,6 +19,7 @@ class CreditCardPurchase:
     first_installment_month: str
     last_installment_month: str
     subscription_subcategory: SubscriptionSubcategory | None
+    category: str = "other"
 
     def __post_init__(self) -> None:
         if not self.description or not self.description.strip():
@@ -28,18 +30,15 @@ class CreditCardPurchase:
                 f"installments_total must be >= 1, got {self.installments_total}"
             )
         if self.monthly_value <= 0:
-            raise InvalidPurchaseError(
-                f"monthly_value must be positive, got {self.monthly_value}"
-            )
+            raise InvalidPurchaseError(f"monthly_value must be positive, got {self.monthly_value}")
         if self.total_value <= 0:
-            raise InvalidPurchaseError(
-                f"total_value must be positive, got {self.total_value}"
-            )
+            raise InvalidPurchaseError(f"total_value must be positive, got {self.total_value}")
         if self.first_installment_month > self.last_installment_month:
             raise InvalidPurchaseError(
                 f"first_installment_month {self.first_installment_month} > "
                 f"last_installment_month {self.last_installment_month}"
             )
+        coerce_category(self.category)
 
     def update_last_installment_month(self, new: str) -> bool:
         if new == self.last_installment_month:

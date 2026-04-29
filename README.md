@@ -6,17 +6,22 @@
 ![Status](https://img.shields.io/badge/status-MVP%20Phase%201-f59e0b)
 ![License](https://img.shields.io/badge/license-TBD-lightgrey)
 
-Personal finance assistant for Telegram, self-hosted and single-user. Polaris
-ingests financial files, keeps a local SQLite database, manages LLM settings and
-budget, and is being built toward multi-agent financial debate with auditable
-decisions.
+Self-hosted personal assistant operated primarily through Telegram. Polaris starts
+with personal finance because it is a real, high-signal domain: sensitive data,
+recurring workflows, file ingestion, auditability, and cost control all matter
+from day one.
 
-> Voice input via local STT is on the roadmap. The current MVP is focused on
-> text, files, ingestion, admin CLI, persistence, and LLM plumbing.
+The long-term direction is broader than finance: reminders, calendar workflows,
+email organization, personal automation, a visual configuration area, and an API
+for dashboards and richer web views.
+
+> Current MVP focus: finance, Telegram, files, admin CLI, persistence, tests, and
+> LLM plumbing. Voice input via local STT and broader assistant domains are on the
+> roadmap.
 
 ## ✨ What It Does
 
-- Runs as a Telegram bot inside one Docker container.
+- Runs as a Telegram-first personal assistant inside one Docker container.
 - Authorizes Telegram users through env bootstrap or runtime CLI commands.
 - Classifies and parses financial uploads such as statements, invoices, and
   fixed-expense spreadsheets.
@@ -24,6 +29,8 @@ decisions.
   migrations.
 - Supports OpenAI, Anthropic, and Gemini through LangChain adapters.
 - Tracks LLM usage, pricing, and monthly budget guardrails.
+- Is designed to grow into new personal-assistant domains without turning each
+  feature into a separate app.
 
 ## 🧱 Stack
 

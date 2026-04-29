@@ -38,9 +38,7 @@ class Embedder(Protocol):
 
 @dataclass
 class StatementMatchDecision:
-    action: Literal[
-        "new_transaction", "update_pending", "duplicate", "ambiguous_match"
-    ]
+    action: Literal["new_transaction", "update_pending", "duplicate", "ambiguous_match"]
     parsed_tx: MatcherParsedTransaction
     existing_tx: BankTransaction | None = None
     entry_match: FixedExpenseEntry | None = None
@@ -98,11 +96,7 @@ def plan_statement(
     the transaction is an outflow (`value < 0`). Each entry can match at most
     one transaction in a single run.
     """
-    by_external = {
-        tx.external_id: tx
-        for tx in existing_transactions
-        if tx.external_id is not None
-    }
+    by_external = {tx.external_id: tx for tx in existing_transactions if tx.external_id is not None}
     matched_entry_ids: set[str] = set()
     decisions: list[StatementMatchDecision] = []
 
@@ -113,9 +107,7 @@ def plan_statement(
             existing = by_external[tx.external_id]
             if _is_duplicate_of(tx, existing):
                 decisions.append(
-                    StatementMatchDecision(
-                        action="duplicate", parsed_tx=tx, existing_tx=existing
-                    )
+                    StatementMatchDecision(action="duplicate", parsed_tx=tx, existing_tx=existing)
                 )
                 continue
             action = "update_pending"
@@ -124,17 +116,13 @@ def plan_statement(
                 (
                     e
                     for e in existing_transactions
-                    if tx.external_id is None
-                    and e.external_id is None
-                    and _is_duplicate_of(tx, e)
+                    if tx.external_id is None and e.external_id is None and _is_duplicate_of(tx, e)
                 ),
                 None,
             )
             if existing is not None:
                 decisions.append(
-                    StatementMatchDecision(
-                        action="duplicate", parsed_tx=tx, existing_tx=existing
-                    )
+                    StatementMatchDecision(action="duplicate", parsed_tx=tx, existing_tx=existing)
                 )
                 continue
             action = "new_transaction"
@@ -160,10 +148,7 @@ def plan_statement(
                 texts = [tx.description] + [e.description for e in pool]
                 vecs = embedder.embed(texts)
                 sims = sorted(
-                    (
-                        (_cosine_similarity(vecs[0], v), e)
-                        for v, e in zip(vecs[1:], pool)
-                    ),
+                    ((_cosine_similarity(vecs[0], v), e) for v, e in zip(vecs[1:], pool)),
                     key=lambda p: p[0],
                     reverse=True,
                 )

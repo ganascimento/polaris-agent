@@ -218,13 +218,9 @@ def test_parse_statement_full_datetime_preserves_time(tmp_path, integration_db_s
 # -----------------------------------------------------------------------------
 
 
-def test_parse_statement_bank_name_via_heuristic_when_llm_null(
-    tmp_path, integration_db_session
-):
+def test_parse_statement_bank_name_via_heuristic_when_llm_null(tmp_path, integration_db_session):
     csv_path = tmp_path / "extrato.csv"
-    csv_path.write_text(
-        "Extrato Nubank;abr/2026\n2026-04-15;PIX;100,00;\n", encoding="utf-8"
-    )
+    csv_path.write_text("Extrato Nubank;abr/2026\n2026-04-15;PIX;100,00;\n", encoding="utf-8")
     llm_out = _llm_statement_output(
         bank_name=None,
         transactions=[
@@ -251,14 +247,10 @@ def test_parse_statement_bank_name_via_heuristic_when_llm_null(
     assert result.bank_name == "Nubank"
 
 
-def test_parse_statement_bank_name_llm_overrides_heuristic(
-    tmp_path, integration_db_session
-):
+def test_parse_statement_bank_name_llm_overrides_heuristic(tmp_path, integration_db_session):
     """LLM precedence: even when heuristic catches Nubank, the LLM's `Itaú` wins."""
     csv_path = tmp_path / "extrato.csv"
-    csv_path.write_text(
-        "Extrato Nubank parceiro\n2026-04-15;PIX;100,00\n", encoding="utf-8"
-    )
+    csv_path.write_text("Extrato Nubank parceiro\n2026-04-15;PIX;100,00\n", encoding="utf-8")
     llm_out = _llm_statement_output(
         bank_name="Itaú",
         transactions=[
@@ -285,9 +277,7 @@ def test_parse_statement_bank_name_llm_overrides_heuristic(
     assert result.bank_name == "Itaú"
 
 
-def test_parse_statement_bank_name_none_when_neither_detect(
-    tmp_path, integration_db_session
-):
+def test_parse_statement_bank_name_none_when_neither_detect(tmp_path, integration_db_session):
     csv_path = tmp_path / "extrato.csv"
     csv_path.write_text("a;b;c\n2026-04-15;genérico;100,00\n", encoding="utf-8")
     llm_out = _llm_statement_output(
@@ -351,9 +341,7 @@ def test_parse_statement_external_id_when_provided(tmp_path, integration_db_sess
     assert result.transactions[0].external_id == "abc-123"
 
 
-def test_parse_statement_external_id_empty_string_becomes_none(
-    tmp_path, integration_db_session
-):
+def test_parse_statement_external_id_empty_string_becomes_none(tmp_path, integration_db_session):
     csv_path = tmp_path / "x.csv"
     csv_path.write_text("a;b\n1;2\n", encoding="utf-8")
     llm_out = _llm_statement_output(
@@ -538,9 +526,7 @@ def test_parse_statement_empty_description_flags_line(tmp_path, integration_db_s
     assert result.flagged[0]["reason"] == "empty_description"
 
 
-def test_parse_statement_negative_value_treated_as_outflow(
-    tmp_path, integration_db_session
-):
+def test_parse_statement_negative_value_treated_as_outflow(tmp_path, integration_db_session):
     csv_path = tmp_path / "x.csv"
     csv_path.write_text("a;b\n1;2\n", encoding="utf-8")
     llm_out = _llm_statement_output(
@@ -570,9 +556,7 @@ def test_parse_statement_negative_value_treated_as_outflow(
     assert result.transactions[0].value == Decimal("-50")
 
 
-def test_parse_statement_value_with_currency_prefix_coerced(
-    tmp_path, integration_db_session
-):
+def test_parse_statement_value_with_currency_prefix_coerced(tmp_path, integration_db_session):
     csv_path = tmp_path / "x.csv"
     csv_path.write_text("a;b\n1;2\n", encoding="utf-8")
     llm_out = _llm_statement_output(
@@ -620,14 +604,10 @@ def test_parse_statement_pdftotext_failure_raises():
         side_effect=RuntimeError("pdftotext not available or failed: boom"),
     ):
         with pytest.raises(StatementParseError, match="pdftotext failed"):
-            parse_statement(
-                path=Path("/x.pdf"), mime_type="application/pdf", original_name="x.pdf"
-            )
+            parse_statement(path=Path("/x.pdf"), mime_type="application/pdf", original_name="x.pdf")
 
 
-def test_parse_statement_llm_propagates_structured_output_error(
-    tmp_path, integration_db_session
-):
+def test_parse_statement_llm_propagates_structured_output_error(tmp_path, integration_db_session):
     from pydantic import BaseModel
 
     class _Dummy(BaseModel):
@@ -649,9 +629,7 @@ def test_parse_statement_llm_propagates_structured_output_error(
             )
 
 
-def test_parse_statement_llm_propagates_budget_exceeded(
-    tmp_path, integration_db_session
-):
+def test_parse_statement_llm_propagates_budget_exceeded(tmp_path, integration_db_session):
     err = BudgetExceededError(
         current_spend=Decimal("6"),
         budget=Decimal("5"),

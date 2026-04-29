@@ -2,7 +2,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     locale: Literal["pt-BR", "en-US"] = "pt-BR"
     skip_auto_migrate: bool = False
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    classifier_few_shot_k: int = Field(
+        default=10,
+        ge=0,
+        le=50,
+        description=(
+            "Number of recent user corrections injected as few-shot examples "
+            "in the transaction classifier prompt. Default 10; max 50."
+        ),
+    )
 
     @field_validator("authorized_telegram_ids", mode="before")
     @classmethod

@@ -59,9 +59,7 @@ class TestHashingEmbedder:
         bucket = 4096
         e = HashingEmbedder(bucket_size=bucket)
         (vec,) = e.embed(["aluguel"])
-        expected_idx = (
-            int.from_bytes(hashlib.md5(b"aluguel").digest()[:4], "big") % bucket
-        )
+        expected_idx = int.from_bytes(hashlib.md5(b"aluguel").digest()[:4], "big") % bucket
         # The single token gets mass 1, then L2-normalised → still 1.
         assert vec[expected_idx] == pytest.approx(1.0, abs=1e-9)
 

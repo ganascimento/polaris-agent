@@ -133,16 +133,12 @@ def _summarise_invoice_pending(pending) -> str | None:
     """Return a human-readable header for an invoice pending question."""
     if pending.kind == "card_not_found":
         last_four = (
-            pending.parse_header.last_four_digits
-            if pending.parse_header is not None
-            else "?"
+            pending.parse_header.last_four_digits if pending.parse_header is not None else "?"
         )
         return CARD_NOT_FOUND_TEMPLATE.format(last_four=last_four)
     if pending.kind == "card_ambiguous":
         last_four = (
-            pending.parse_header.last_four_digits
-            if pending.parse_header is not None
-            else "?"
+            pending.parse_header.last_four_digits if pending.parse_header is not None else "?"
         )
         return CARD_AMBIGUOUS_TEMPLATE.format(last_four=last_four)
     if pending.kind == "ambiguous_match":
@@ -228,17 +224,13 @@ def _confirm_spreadsheet(
         flagged_count=len(parse_result.flagged),
     )
     service = ExpensesService(session)
-    apply_result = service.apply_spreadsheet_delta(
-        parse_result, ingestion_id=ingestion_id, now=now
-    )
+    apply_result = service.apply_spreadsheet_delta(parse_result, ingestion_id=ingestion_id, now=now)
     if not apply_result.pending_questions:
         reset_to_idle(session, telegram_user_id, now=now)
         return _summary_for_spreadsheet(apply_result), None
 
     pending = apply_result.pending_questions[0]
-    candidates = [
-        {"id": c.id, "label": c.description} for c in pending.candidates
-    ]
+    candidates = [{"id": c.id, "label": c.description} for c in pending.candidates]
     extra = {
         **payload.get("extra", {}),
         "pending_kind": "delta_ambiguous",
@@ -278,9 +270,7 @@ def _confirm_invoice(
     original_name: str | None,
     now: datetime | None,
 ) -> tuple[str, list[dict[str, Any]] | None]:
-    parse_result = parse_invoice(
-        path=persisted_path, original_name=original_name, session=session
-    )
+    parse_result = parse_invoice(path=persisted_path, original_name=original_name, session=session)
     ingestion_id = _record_ingestion(
         session,
         persisted_path=str(persisted_path),
@@ -288,9 +278,7 @@ def _confirm_invoice(
         flagged_count=len(parse_result.flagged),
     )
     service = CardsService(session)
-    apply_result = service.apply_invoice_parse(
-        parse_result, ingestion_id=ingestion_id, now=now
-    )
+    apply_result = service.apply_invoice_parse(parse_result, ingestion_id=ingestion_id, now=now)
     if not apply_result.pending_questions:
         reset_to_idle(session, telegram_user_id, now=now)
         return _summary_for_invoice(apply_result), None
@@ -304,9 +292,7 @@ def _confirm_invoice(
                 pending.parse_header.last_four_digits or ""
             )
         )
-        candidates = [
-            {"id": c.id, "label": c.nickname} for c in cards if c.id is not None
-        ]
+        candidates = [{"id": c.id, "label": c.nickname} for c in cards if c.id is not None]
         extra = {
             **payload.get("extra", {}),
             "pending_kind": "card_resolution",
@@ -330,9 +316,7 @@ def _confirm_invoice(
 
     # ambiguous_match — pick a purchase to associate the line with
     line = pending.parsed_line
-    candidates = [
-        {"id": c.id, "label": c.description} for c in pending.candidates
-    ]
+    candidates = [{"id": c.id, "label": c.description} for c in pending.candidates]
     invoice_id = apply_result.invoice.id if apply_result.invoice else None
     extra = {
         **payload.get("extra", {}),
@@ -391,17 +375,13 @@ def _confirm_statement(
         flagged_count=len(parse_result.flagged),
     )
     service = ExpensesService(session)
-    apply_result = service.apply_statement_parse(
-        parse_result, ingestion_id=ingestion_id, now=now
-    )
+    apply_result = service.apply_statement_parse(parse_result, ingestion_id=ingestion_id, now=now)
     if not apply_result.pending_questions:
         reset_to_idle(session, telegram_user_id, now=now)
         return _summary_for_statement(apply_result), None
 
     pending = apply_result.pending_questions[0]
-    candidates = [
-        {"id": e.id, "label": e.description} for e in pending.entry_candidates
-    ]
+    candidates = [{"id": e.id, "label": e.description} for e in pending.entry_candidates]
     # The parsed transaction was already persisted by apply_statement_parse
     # (the matcher creates the row even on ambiguous; only the link is missing).
     # We need to remember the persisted bank_transaction.id so the resolver can
@@ -578,9 +558,7 @@ def _resolve_card(
     persisted_path = Path(extra["path"])
     original_name = extra.get("original_name")
 
-    parse_result = parse_invoice(
-        path=persisted_path, original_name=original_name, session=session
-    )
+    parse_result = parse_invoice(path=persisted_path, original_name=original_name, session=session)
     card = CreditCardRepository(session).find_by_id(chosen_id)
     if card is None:
         reset_to_idle(session, telegram_user_id, now=now)
@@ -631,9 +609,7 @@ def _resolve_invoice_match(
         purchase = next(
             (
                 p
-                for p in purchase_repo.list_by_card(
-                    _invoice_card_id(session, invoice_id)
-                )
+                for p in purchase_repo.list_by_card(_invoice_card_id(session, invoice_id))
                 if p.id == chosen_id
             ),
             None,
@@ -755,9 +731,7 @@ def _resolve_statement_match(
 # ── PTB entry points ─────────────────────────────────────────────────────
 
 
-async def handle_callback(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     if query is None or query.data is None or query.from_user is None:
         return
@@ -805,9 +779,7 @@ async def handle_callback(
                 else:
                     await query.edit_message_text(
                         reply,
-                        reply_markup=_keyboard_for_candidates(
-                            token, keyboard_payload, candidates
-                        ),
+                        reply_markup=_keyboard_for_candidates(token, keyboard_payload, candidates),
                     )
                 return
 
@@ -826,9 +798,7 @@ async def handle_callback(
             raise
 
 
-def _keyboard_for_candidates(
-    token: str, payload: dict[str, Any], candidates: list[dict[str, Any]]
-):
+def _keyboard_for_candidates(token: str, payload: dict[str, Any], candidates: list[dict[str, Any]]):
     """Pick the right keyboard variant based on the pending kind."""
     extra = payload.get("extra", {})
     pending_kind = extra.get("pending_kind")

@@ -23,8 +23,6 @@ class IngestionLogRepository:
 
     def list_recent(self, *, limit: int = 10) -> list[IngestionLog]:
         rows = self._session.scalars(
-            select(IngestionLogModel)
-            .order_by(IngestionLogModel.uploaded_at.desc())
-            .limit(limit)
+            select(IngestionLogModel).order_by(IngestionLogModel.uploaded_at.desc()).limit(limit)
         ).all()
         return [IngestionLogMapper.to_entity(r) for r in rows]

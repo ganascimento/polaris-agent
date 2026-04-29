@@ -27,8 +27,6 @@ class InvalidPurchaseError(CardsDomainError):
 
 class CardClosingDayAlreadySetError(CardsDomainError):
     def __init__(self, current: int, attempted: int):
-        super().__init__(
-            f"closing_day already {current}; refusing to overwrite with {attempted}"
-        )
+        super().__init__(f"closing_day already {current}; refusing to overwrite with {attempted}")
         self.current = current
         self.attempted = attempted

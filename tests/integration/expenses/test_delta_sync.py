@@ -14,17 +14,13 @@ from polaris.ingestion.parsers.spreadsheet import (
 
 
 def _result(*rows: ParsedFixedExpenseRow) -> SpreadsheetParseResult:
-    return SpreadsheetParseResult(
-        rows=list(rows), flagged=[], total_input_rows=len(rows)
-    )
+    return SpreadsheetParseResult(rows=list(rows), flagged=[], total_input_rows=len(rows))
 
 
 def _row(
     description: str, *, value: Decimal = Decimal("100"), due_day: int = 5
 ) -> ParsedFixedExpenseRow:
-    return ParsedFixedExpenseRow(
-        description=description, due_day=due_day, value=value, raw_row={}
-    )
+    return ParsedFixedExpenseRow(description=description, due_day=due_day, value=value, raw_row={})
 
 
 class FixedEmbedder:
@@ -48,9 +44,7 @@ def test_apply_delta_creates_new_template_for_new_row(
     integration_db_session: Session,
 ):
     service = ExpensesService(integration_db_session, embedder=FixedEmbedder())
-    result = service.apply_spreadsheet_delta(
-        _result(_row("Aluguel", value=Decimal("2500")))
-    )
+    result = service.apply_spreadsheet_delta(_result(_row("Aluguel", value=Decimal("2500"))))
     assert len(result.created) == 1
     assert result.created[0].description == "Aluguel"
     assert result.created[0].id is not None
@@ -62,9 +56,7 @@ def test_apply_delta_updates_value_for_changed_row(
 ):
     service = ExpensesService(integration_db_session, embedder=FixedEmbedder())
     service.apply_spreadsheet_delta(_result(_row("Aluguel", value=Decimal("2500"))))
-    result = service.apply_spreadsheet_delta(
-        _result(_row("Aluguel", value=Decimal("2700")))
-    )
+    result = service.apply_spreadsheet_delta(_result(_row("Aluguel", value=Decimal("2700"))))
     assert len(result.updated) == 1
     assert result.updated[0].default_value == Decimal("2700")
     assert result.created == []
@@ -72,9 +64,7 @@ def test_apply_delta_updates_value_for_changed_row(
 
 def test_apply_delta_disables_missing_row(integration_db_session: Session):
     service = ExpensesService(integration_db_session, embedder=FixedEmbedder())
-    service.apply_spreadsheet_delta(
-        _result(_row("Aluguel"), _row("Internet"))
-    )
+    service.apply_spreadsheet_delta(_result(_row("Aluguel"), _row("Internet")))
     result = service.apply_spreadsheet_delta(_result(_row("Aluguel")))
     assert len(result.disabled) == 1
     assert result.disabled[0].description == "Internet"
@@ -85,9 +75,7 @@ def test_apply_delta_disables_missing_row(integration_db_session: Session):
 def test_apply_delta_noop_when_unchanged(integration_db_session: Session):
     service = ExpensesService(integration_db_session, embedder=FixedEmbedder())
     service.apply_spreadsheet_delta(_result(_row("Aluguel", value=Decimal("2500"))))
-    result = service.apply_spreadsheet_delta(
-        _result(_row("Aluguel", value=Decimal("2500")))
-    )
+    result = service.apply_spreadsheet_delta(_result(_row("Aluguel", value=Decimal("2500"))))
     assert result.created == []
     assert result.updated == []
     assert len(result.unchanged) == 1
@@ -143,9 +131,7 @@ def test_apply_delta_returns_pending_question_for_ambiguous(
             return [mapping[t] for t in texts]
 
     service = ExpensesService(integration_db_session, embedder=AmbiguousEmbedder())
-    result = service.apply_spreadsheet_delta(
-        _result(_row("Internet", value=Decimal("150")))
-    )
+    result = service.apply_spreadsheet_delta(_result(_row("Internet", value=Decimal("150"))))
     assert len(result.pending_questions) == 1
     pq = result.pending_questions[0]
     assert pq.kind == "ambiguous_match"
@@ -155,16 +141,12 @@ def test_apply_delta_returns_pending_question_for_ambiguous(
     }
     # Ambiguous rows are not persisted as new templates.
     descriptions = {
-        d for (d,) in integration_db_session.execute(
-            select(FixedExpenseTemplateModel.description)
-        )
+        d for (d,) in integration_db_session.execute(select(FixedExpenseTemplateModel.description))
     }
     assert "Internet" not in descriptions
 
 
-def test_apply_delta_attaches_ingestion_id(
-    integration_db_session: Session, ingestion_id: str
-):
+def test_apply_delta_attaches_ingestion_id(integration_db_session: Session, ingestion_id: str):
     service = ExpensesService(integration_db_session, embedder=FixedEmbedder())
     result = service.apply_spreadsheet_delta(
         _result(_row("Aluguel", value=Decimal("2500"))),

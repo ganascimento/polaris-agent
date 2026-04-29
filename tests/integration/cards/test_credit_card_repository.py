@@ -59,9 +59,7 @@ def test_find_by_last_four_returns_all_matches(integration_db_session: Session):
     """`uq_credit_card_last_four` is partial (NOT NULL) — same digits across
     cards are forbidden. Using NULL for one and "1234" for another lets us
     test the find-by-last-four path returns 1 match."""
-    _seed_card(
-        integration_db_session, nickname="Card-A", last_four_digits="1234"
-    )
+    _seed_card(integration_db_session, nickname="Card-A", last_four_digits="1234")
     _seed_card(integration_db_session, nickname="Card-B", last_four_digits=None)
     repo = CreditCardRepository(integration_db_session)
     cards = repo.find_by_last_four("1234")

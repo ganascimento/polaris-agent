@@ -136,9 +136,7 @@ class CardsService:
         # 3. Cannot persist invoice without a reference_month
         if header.reference_month is None:
             result.pending_questions.append(
-                InvoicePendingQuestion(
-                    kind="missing_reference_month", parse_header=header
-                )
+                InvoicePendingQuestion(kind="missing_reference_month", parse_header=header)
             )
             logger.warning("apply_invoice: missing reference_month, aborting")
             return result
@@ -197,9 +195,7 @@ class CardsService:
                 continue
 
             if decision.action == "create_purchase":
-                purchase_date = date.fromisoformat(
-                    decision.first_installment_month + "-01"
-                )
+                purchase_date = date.fromisoformat(decision.first_installment_month + "-01")
                 purchase_entity = CreditCardPurchase(
                     id=str(uuid4()),
                     card_id=card.id,

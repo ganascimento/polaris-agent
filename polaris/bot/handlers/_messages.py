@@ -14,9 +14,7 @@ UNKNOWN_FILE = (
     "fatura de cartão ou extrato bancário."
 )
 
-BUDGET_EXCEEDED_TEMPLATE = (
-    "Limite mensal de uso da IA atingido. Reset em {next_reset}."
-)
+BUDGET_EXCEEDED_TEMPLATE = "Limite mensal de uso da IA atingido. Reset em {next_reset}."
 
 CONFIRM_CLASSIFICATION_TEMPLATE = (
     "Identifiquei isso como **{category}**. Confirma para que eu processe?"
@@ -35,30 +33,23 @@ CARD_NOT_FOUND_TEMPLATE = (
     "Qual desses é o seu cartão?"
 )
 
-CARD_AMBIGUOUS_TEMPLATE = (
-    "Encontrei mais de um cartão com final {last_four}. Qual desses é o seu?"
-)
+CARD_AMBIGUOUS_TEMPLATE = "Encontrei mais de um cartão com final {last_four}. Qual desses é o seu?"
 
 REGISTER_NEW_CARD_PLACEHOLDER = (
     "Cadastro via chat ainda não implementado; por favor cadastre via CLI: "
     "`polaris cards add <nickname> <last_four> <brand>`."
 )
 
-INVOICE_AMBIGUOUS_MATCH_TEMPLATE = (
-    "A linha '{description}' R$ {value} pode ser parcela de:"
-)
+INVOICE_AMBIGUOUS_MATCH_TEMPLATE = "A linha '{description}' R$ {value} pode ser parcela de:"
 
 STATEMENT_AMBIGUOUS_MATCH_TEMPLATE = (
     "A transação '{description}' R$ {value} casa com qual gasto fixo?"
 )
 
-DELTA_AMBIGUOUS_MATCH_TEMPLATE = (
-    "A linha '{description}' R$ {value} é o mesmo template que:"
-)
+DELTA_AMBIGUOUS_MATCH_TEMPLATE = "A linha '{description}' R$ {value} é o mesmo template que:"
 
 SUMMARY_SPREADSHEET_TEMPLATE = (
-    "{created} criados, {updated} atualizados, {disabled} desativados, "
-    "{unchanged} sem mudança."
+    "{created} criados, {updated} atualizados, {disabled} desativados, {unchanged} sem mudança."
 )
 
 SUMMARY_INVOICE_TEMPLATE = (

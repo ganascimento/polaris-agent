@@ -25,9 +25,7 @@ class FixedExpenseEntry:
             raise InvalidFixedExpenseEntryError("description is required")
         self.description = self.description.strip()
         if self.value <= 0:
-            raise InvalidFixedExpenseEntryError(
-                f"value must be positive, got {self.value}"
-            )
+            raise InvalidFixedExpenseEntryError(f"value must be positive, got {self.value}")
         if not _REFERENCE_MONTH_RE.match(self.reference_month):
             raise InvalidFixedExpenseEntryError(
                 f"reference_month must match YYYY-MM, got {self.reference_month!r}"

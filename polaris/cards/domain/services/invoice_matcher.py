@@ -133,10 +133,7 @@ def match_invoice_lines(
         vecs = embedder.embed(texts)
         parsed_vec = vecs[0]
         sims = sorted(
-            (
-                (_cosine_similarity(parsed_vec, v), p)
-                for v, p in zip(vecs[1:], candidates_pool)
-            ),
+            ((_cosine_similarity(parsed_vec, v), p) for v, p in zip(vecs[1:], candidates_pool)),
             key=lambda pair: pair[0],
             reverse=True,
         )

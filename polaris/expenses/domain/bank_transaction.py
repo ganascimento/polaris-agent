@@ -40,9 +40,7 @@ class BankTransaction:
             raise TransactionAlreadyAssignedError(self.entry_id, entry_id)
         self.entry_id = entry_id
 
-    def update_status(
-        self, value: Decimal | None = None, description: str | None = None
-    ) -> bool:
+    def update_status(self, value: Decimal | None = None, description: str | None = None) -> bool:
         changed = False
         if value is not None and value != self.value:
             if value == 0:
