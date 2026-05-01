@@ -241,3 +241,16 @@ Destrava: comandos de configuração de alertas via chat. Sem isso, usuário só
 - **i18n completa do catálogo** — feature 48 (formatter) usará `t()`; aqui as `description` ficam em inglês como gancho.
 - **Atualização em massa de thresholds** (uma tool com lista) — fora; LLM faz N chamadas se necessário.
 - **Histórico de alertas com paginação cursor-based** — `limit` simples atende MVP single-user.
+
+---
+
+## Decisões de Implementação
+
+- **IDs do catálogo seguem feature 46 (já migrada), não os listados acima.** Migration 0005 (feature 46) já populou `alert_config` com os IDs `low_balance`, `overdue_unpaid`, `invoice_above_average`, `category_over_average`, `idle_personal_spending`, `new_subscription`, `subscription_overlimit`, `installment_freed_next`, `surplus_streak`, `commitment_ending`, `bills_due_today`, `invoice_closed`. Renomear esses IDs para os listados originalmente neste spec (ex.: `month_close_projection`, `leisure_idle`, `consistent_surplus`, `long_term_ending`) exigiria nova migration de rename — caro e arriscado para zero ganho. Mantemos os IDs já migrados como canônicos. Acceptance criteria foram interpretados sobre esse conjunto.
+- **Catálogo permanece em `polaris/alerts/domain/catalog.py`, não em `polaris/alerts/catalog.py`.** Feature 46 já posicionou ali; mover seria refactor sem ganho. Domain é local apropriado — `AlertCatalogEntry` é value object do domínio.
+- **Catálogo estende `AlertCatalogEntry` com dois campos novos** (em vez de criar `AlertSpec` em paralelo): `category: AlertCategory` (Literal) e `thresholds_schema: type[BaseModel] | None`. Mantém um único catálogo, sem duplicação.
+- **Schemas Pydantic dos thresholds usam `int` para campos discretos** (`weeks`, `months`, `months_ahead`, `max_per_subcategory`, percentages como `pct_above_avg_3m`/`pct_of_avg_3m`) e `Decimal` apenas para `min_balance`. Razão: `model_dump(mode="json")` serializa Decimal como string, mudando o shape no DB; usar int onde possível mantém o JSON estável após round-trip. Todos os schemas têm `extra="forbid"` para rejeitar chaves desconhecidas.
+- **`AlertConfigRepository.list_all_known()` (novo) é a interface usada por `list_with_catalog`** — mapeia cada row e captura `UnknownAlertError`, logando warning e omitindo o row. `list_all()` (existente, strict) permanece para chamadores que esperam invariante de catálogo. Necessário porque `AlertConfig.__post_init__` rejeita IDs órfãos no DB e o spec exige que `list_alerts` skip orphans graciosamente.
+- **`AlertConfig.update_threshold` converte `pydantic.ValidationError` em `ValueError`** no boundary do domínio. Pydantic v2 não herda de `ValueError`, mas o resto da slice (e os tools) tratam errors via `except ValueError`. Mensagem original é preservada na causa.
+- **Service usa `bool` no `_session is not None` para owns_session** (padrão consistente com features 18-25 e a slice já existente da feature 46). Cada método público tem branch de owns vs. caller-managed.
+- **Catálogo em `polaris/alerts/__init__.py` re-exporta `AlertCategory`, `AlertHistoryDTO`, `AlertHistoryRepository`** além dos símbolos da feature 46. Features 47-52 importam via top-level.

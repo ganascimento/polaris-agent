@@ -171,16 +171,29 @@ async def test_handle_message_bootstrap_skips_send_but_logs(monkeypatch, log_sin
 
 
 @pytest.mark.asyncio
-async def test_handle_message_authorized_sends_authorized_reply(monkeypatch):
+async def test_handle_message_authorized_delegates_to_orchestrator(monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake")
     monkeypatch.setenv("LLM_API_KEY", "fake")
     monkeypatch.setenv("AUTHORIZED_TELEGRAM_IDS", "42")
     get_settings.cache_clear()
 
     update = _make_update(user_id=42, chat_id=42)
+    message = MagicMock()
+    message.text = "olá polaris"
+    message.reply_text = AsyncMock()
+    update.effective_message = message
     ctx = _make_context()
+
+    captured: dict = {}
+
+    async def _fake(text: str, uid: int) -> str:
+        captured["text"] = text
+        captured["uid"] = uid
+        return "orchestrator-output"
+
+    monkeypatch.setattr("polaris.bot.handlers.run_orchestrator", _fake)
+
     await handlers.handle_message(update, ctx)
 
-    ctx.bot.send_message.assert_awaited_once()
-    text = ctx.bot.send_message.await_args.kwargs["text"]
-    assert "polaris bot is online and authorized" in text
+    assert captured == {"text": "olá polaris", "uid": 42}
+    message.reply_text.assert_awaited_once_with("orchestrator-output")

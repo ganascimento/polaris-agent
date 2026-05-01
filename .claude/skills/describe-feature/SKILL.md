@@ -21,16 +21,19 @@ Do not proceed without a valid argument.
 
 ## Step 2 — Mandatory context reading
 
-Read all of these before writing anything:
+**Token budget matters.** `prd.md` is large (~1500 lines); `notes.md` accumulates over time. Read full files only when small. Use `grep` + `Read offset/limit` for large ones.
 
+Read in full (small):
 - `CLAUDE.md` — stack, project structure, conventions, key concepts. **If it does not exist, continue without it but flag in the summary that it is missing.**
-- `.specs/prd.md` — full product spec: requirements, flows, agents, debate protocol, integrations, deployment, tests
+- `.specs/state.md` — which features are done and which are pending. **If it does not exist, create it from the index in `.specs/tasks.md` (one row per 1.X block, all `pendente`)**
+- `.specs/tasks.md` — global feature breakdown with checkboxes; the relevant section (1.X) maps to this feature
 - `.specs/schema.md` — data model (single source of truth for SQLite tables, constraints, invariants)
 - `.specs/tools.md` — function calling tools available to the orchestrator
 - `.specs/use_cases.md` — user-facing scenario coverage
-- `.specs/tasks.md` — global feature breakdown with checkboxes; the relevant section (1.X) maps to this feature
-- `.specs/state.md` — which features are done and which are pending. **If it does not exist, create it from the index in `.specs/tasks.md` (one row per 1.X block, all `pendente`)**
-- `.specs/notes.md` — edge cases, implementation decisions, tech debt from prior features. Use these notes to: (1) avoid repeating known problems, (2) reference edge cases the new feature must handle, (3) add to "Fora do Escopo" items already noted as pending. **If it does not exist, create it as an empty stub with section headers (`## Edge Cases Conhecidos`, `## Decisões de Implementação`, `## Dívida Técnica`).**
+
+Read **selectively** (large or accumulated):
+- `.specs/prd.md` — **never read in full** (~1551 lines). Read `.specs/prd-toc.md` first (small), pick the `§X.Y` sections relevant to the feature, then `Read prd.md offset=START limit=DELTA` for each. The TOC's `Linhas` column is `start–end`, `Delta` is the limit.
+- `.specs/notes.md` — read sections `## Padrões reutilizáveis (consolidados)`, `## Edge Cases Conhecidos`, `## Calibração em Uso`, `## Dívida Técnica` always; skip `## Decisões de Implementação (cross-feature)` unless the feature touches infra. If the feature explicitly references a prior feature, also `grep -n "Feature N\|feature N" .specs/notes.md` and read just those lines. **Never read the whole file unconditionally.** If `notes.md` doesn't exist, create it as an empty stub with the section headers above.
 
 Also check if the target feature folder exists:
 `.specs/features/$ARGUMENTS/`

@@ -1,6 +1,8 @@
 from dataclasses import dataclass
+from datetime import datetime
 
 from polaris.cards.domain.exceptions import (
+    CardAlreadyDisabledError,
     CardClosingDayAlreadySetError,
     InvalidCreditCardError,
 )
@@ -39,3 +41,12 @@ class CreditCard:
         if self.closing_day == day:
             return False
         raise CardClosingDayAlreadySetError(self.closing_day, day)
+
+    def disable(self, *, now: datetime) -> None:
+        _ = now
+        if not self.active:
+            raise CardAlreadyDisabledError(f"card {self.nickname!r} is already disabled")
+        self.active = False
+
+    def is_active(self) -> bool:
+        return self.active

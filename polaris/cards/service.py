@@ -7,8 +7,18 @@ from uuid import uuid4
 from loguru import logger
 from sqlalchemy.orm import Session
 
+from polaris.cards.domain.credit_card import CreditCard
 from polaris.cards.domain.credit_card_purchase import CreditCardPurchase
-from polaris.cards.domain.exceptions import CardClosingDayAlreadySetError
+from polaris.cards.domain.exceptions import (
+    AmbiguousCardError,
+    AmbiguousPurchaseError,
+    CardAlreadyDisabledError,
+    CardClosingDayAlreadySetError,
+    CardNotFoundError,
+    InvalidCreditCardError,
+    InvoiceNotFoundError,
+    PurchaseNotFoundError,
+)
 from polaris.cards.domain.invoice import Invoice, InvoiceLine
 from polaris.cards.domain.services.invoice_matcher import (
     Embedder,
@@ -16,11 +26,12 @@ from polaris.cards.domain.services.invoice_matcher import (
     match_invoice_lines,
 )
 from polaris.cards.repository import (
+    CreditCardInvoiceLineRepository,
     CreditCardPurchaseRepository,
     CreditCardRepository,
     InvoiceRepository,
 )
-from polaris.db.enums import InvoiceStatus
+from polaris.db.enums import CreditCardBrand, InvoiceStatus
 from polaris.expenses._embeddings import HashingEmbedder
 from polaris.ingestion.parsers.invoice import (
     InvoiceParseResult,
@@ -65,6 +76,173 @@ class CardsService:
             invoice.close(today)
             self._invoices.save(invoice)
         return invoices
+
+    # ------------------------------------------------------------------
+    # Tools API (feature 35)
+    # ------------------------------------------------------------------
+
+    def list_cards(self, *, include_inactive: bool = False) -> list[CreditCard]:
+        return self._cards.list_all(include_inactive=include_inactive)
+
+    def add_card(
+        self,
+        *,
+        nickname: str,
+        last_four_digits: str | None,
+        brand: CreditCardBrand | str,
+        closing_day: int | None = None,
+    ) -> CreditCard:
+        if self._cards.find_by_nickname(nickname) is not None:
+            raise InvalidCreditCardError(f"card with nickname {nickname!r} already exists")
+        if last_four_digits is not None:
+            existing = self._cards.find_by_last_four(last_four_digits)
+            if existing:
+                raise InvalidCreditCardError(
+                    f"card with last_four_digits {last_four_digits!r} already exists"
+                )
+        brand_enum = brand if isinstance(brand, CreditCardBrand) else CreditCardBrand(brand)
+        card = CreditCard(
+            id=str(uuid4()),
+            nickname=nickname,
+            last_four_digits=last_four_digits,
+            brand=brand_enum,
+            closing_day=closing_day,
+            active=True,
+        )
+        return self._cards.save(card)
+
+    def resolve_card(
+        self,
+        *,
+        card_id: str | None = None,
+        nickname: str | None = None,
+        last_four_digits: str | None = None,
+    ) -> CreditCard:
+        if card_id is not None:
+            card = self._cards.find_by_id(card_id)
+            if card is None:
+                raise CardNotFoundError(f"card {card_id!r} not found")
+            return card
+        if nickname is not None:
+            card = self._cards.find_by_nickname(nickname)
+            if card is None:
+                raise CardNotFoundError(f"card {nickname!r} not found")
+            return card
+        if last_four_digits is not None:
+            matches = self._cards.find_by_last_four(last_four_digits)
+            if len(matches) == 0:
+                raise CardNotFoundError(
+                    f"card with last_four_digits {last_four_digits!r} not found"
+                )
+            if len(matches) > 1:
+                raise AmbiguousCardError(matches)
+            return matches[0]
+        raise ValueError("must provide card_id, nickname, or last_four_digits")
+
+    def disable_card(
+        self,
+        *,
+        card_id: str | None = None,
+        nickname: str | None = None,
+        confirmed: bool,
+        now: datetime,
+    ) -> CreditCard:
+        if not confirmed:
+            raise PermissionError("disable_card requires confirmation")
+        card = self.resolve_card(card_id=card_id, nickname=nickname)
+        if not card.active:
+            raise CardAlreadyDisabledError(f"card {card.nickname!r} is already disabled")
+        assert card.id is not None
+        return self._cards.disable(card.id, now=now)
+
+    def list_invoices(
+        self,
+        *,
+        card_id: str | None = None,
+        nickname: str | None = None,
+        reference_month: str | None = None,
+        status: InvoiceStatus | None = None,
+    ) -> list[Invoice]:
+        resolved_id = card_id
+        if resolved_id is None and nickname is not None:
+            card = self.resolve_card(nickname=nickname)
+            resolved_id = card.id
+        return self._invoices.list_by_filter(
+            card_id=resolved_id,
+            reference_month=reference_month,
+            status=status,
+        )
+
+    def list_active_purchases(
+        self,
+        *,
+        card_id: str | None = None,
+        nickname: str | None = None,
+        today: date,
+    ) -> list[CreditCardPurchase]:
+        resolved_id = card_id
+        if resolved_id is None and nickname is not None:
+            card = self.resolve_card(nickname=nickname)
+            resolved_id = card.id
+        current_month = today.strftime("%Y-%m")
+        return self._purchases.list_active(card_id=resolved_id, current_month=current_month)
+
+    def get_purchase_history(
+        self,
+        *,
+        purchase_id: str | None = None,
+        description: str | None = None,
+        card_id: str | None = None,
+        nickname: str | None = None,
+    ) -> tuple[CreditCardPurchase, list[InvoiceLine]]:
+        purchase: CreditCardPurchase | None
+        if purchase_id is not None:
+            purchase = self._purchases.find_by_id(purchase_id)
+            if purchase is None:
+                raise PurchaseNotFoundError(f"purchase {purchase_id!r} not found")
+        else:
+            assert description is not None
+            resolved_card = card_id
+            if resolved_card is None and nickname is not None:
+                resolved_card = self.resolve_card(nickname=nickname).id
+            if resolved_card is None:
+                raise ValueError("description requires card_id or nickname")
+            matches = self._purchases.find_by_description(resolved_card, description)
+            if not matches:
+                raise PurchaseNotFoundError(
+                    f"no purchase matching {description!r} on card {resolved_card!r}"
+                )
+            if len(matches) > 1:
+                raise AmbiguousPurchaseError(matches)
+            purchase = matches[0]
+        assert purchase.id is not None
+        line_repo = CreditCardInvoiceLineRepository(self._session)
+        lines = line_repo.list_by_purchase(purchase.id)
+        return purchase, lines
+
+    def get_invoice_total(
+        self,
+        *,
+        card_id: str | None = None,
+        nickname: str | None = None,
+        reference_month: str | None = None,
+        today: date,
+    ) -> Invoice:
+        ref = reference_month or today.strftime("%Y-%m")
+        if card_id is None and nickname is None:
+            actives = self._cards.list_all(include_inactive=False)
+            if len(actives) == 0:
+                raise CardNotFoundError("no active card")
+            if len(actives) > 1:
+                raise AmbiguousCardError(actives)
+            card = actives[0]
+        else:
+            card = self.resolve_card(card_id=card_id, nickname=nickname)
+        assert card.id is not None
+        invoice = self._invoices.find_by_card_and_month(card.id, ref)
+        if invoice is None:
+            raise InvoiceNotFoundError(f"no invoice for card {card.nickname!r} in {ref}")
+        return invoice
 
     def apply_invoice_parse(
         self,

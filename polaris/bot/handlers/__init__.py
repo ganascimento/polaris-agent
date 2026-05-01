@@ -1,9 +1,9 @@
-"""Bot handler package — file uploads, callback queries, and a fallback
-text echo from feature 07.
+"""Bot handler package — file uploads, callback queries, and the conversational
+text handler that delegates to the orchestrator (feature 33).
 
 `register_handlers` is the single integration point used by `runner.py`.
 Order matters: more specific handlers (Document, CallbackQuery) come first
-so the ALL fallback only sees text/other messages.
+so the TEXT handler only sees plain user messages.
 """
 
 from loguru import logger
@@ -19,12 +19,35 @@ from telegram.ext import (
 from polaris.bot.gateway import authorize_or_log
 from polaris.bot.handlers.callback_handler import handle_callback
 from polaris.bot.handlers.file_handler import handle_document
-from polaris.bot.sender import send_message
+from polaris.conversation.orchestrator import run_orchestrator
+from polaris.db import engine as _engine_module
+from polaris.db.enums import ConversationState
+from polaris.db.models.conversation_session import ConversationSessionModel
 
-_AUTHORIZED_REPLY = "polaris bot is online and authorized"
+_FEATURE_25_PENDING_KINDS = {
+    "delta_ambiguous",
+    "card_resolution",
+    "invoice_ambiguous",
+    "statement_ambiguous",
+}
 
 
-async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+def _is_feature_25_state(row: ConversationSessionModel | None) -> bool:
+    if row is None:
+        return False
+    if row.state == ConversationState.awaiting_file_classification:
+        return True
+    if row.state == ConversationState.awaiting_confirmation:
+        payload = row.state_payload or {}
+        if payload.get("kind") == "upload":
+            return True
+        extra = payload.get("extra") or {}
+        if extra.get("pending_kind") in _FEATURE_25_PENDING_KINDS:
+            return True
+    return False
+
+
+async def handle_message(update: Update, _context: ContextTypes.DEFAULT_TYPE) -> None:
     chat = update.effective_chat
     if chat is None:
         logger.warning(
@@ -34,7 +57,24 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         return
     if not authorize_or_log(update):
         return
-    await send_message(context.bot, chat.id, _AUTHORIZED_REPLY)
+    message = update.effective_message
+    user = update.effective_user
+    if message is None or user is None or not message.text:
+        return
+    try:
+        with _engine_module.get_session() as session:
+            row = session.get(ConversationSessionModel, user.id)
+            if _is_feature_25_state(row):
+                logger.debug(
+                    "handle_message: yielding to feature 25 handler (uid={})",
+                    user.id,
+                )
+                return
+    except Exception:
+        logger.exception("handle_message: state pre-check failed; continuing")
+
+    response = await run_orchestrator(message.text, user.id)
+    await message.reply_text(response)
 
 
 def register_handlers(application: Application) -> None:

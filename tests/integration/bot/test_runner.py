@@ -51,9 +51,12 @@ def _make_update(
     if with_text:
         message = MagicMock()
         message.text = "hi"
+        message.reply_text = AsyncMock()
         update.message = message
+        update.effective_message = message
     else:
         update.message = None
+        update.effective_message = None
     return update
 
 
@@ -96,21 +99,28 @@ def test_register_handlers_adds_document_callback_and_text_handlers(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_handle_message_sends_fixed_reply(monkeypatch):
+async def test_handle_message_delegates_to_orchestrator(monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake")
     monkeypatch.setenv("LLM_API_KEY", "fake")
     monkeypatch.setenv("AUTHORIZED_TELEGRAM_IDS", "456")
     get_settings.cache_clear()
+
+    captured: dict = {}
+
+    async def _fake_orchestrator(text: str, uid: int) -> str:
+        captured["text"] = text
+        captured["uid"] = uid
+        return "orchestrator-reply"
+
+    monkeypatch.setattr("polaris.bot.handlers.run_orchestrator", _fake_orchestrator)
 
     update = _make_update(chat_id=123)
     ctx = _make_context()
 
     await handlers.handle_message(update, ctx)
 
-    ctx.bot.send_message.assert_awaited_once()
-    kwargs = ctx.bot.send_message.await_args.kwargs
-    assert kwargs["chat_id"] == 123
-    assert "polaris bot is online and authorized" in kwargs["text"]
+    assert captured == {"text": "hi", "uid": 456}
+    update.message.reply_text.assert_awaited_once_with("orchestrator-reply")
 
 
 @pytest.mark.asyncio
@@ -136,11 +146,17 @@ async def test_handle_message_handles_non_text_messages(monkeypatch):
     update = _make_update(chat_id=7, with_text=False)
     ctx = _make_context()
 
-    await handlers.handle_message(update, ctx)
+    # Should be a no-op when there's no text — orchestrator must not be called.
+    called = {"count": 0}
 
-    ctx.bot.send_message.assert_awaited_once()
-    kwargs = ctx.bot.send_message.await_args.kwargs
-    assert kwargs["chat_id"] == 7
+    async def _fake(text: str, uid: int) -> str:
+        called["count"] += 1
+        return "x"
+
+    monkeypatch.setattr("polaris.bot.handlers.run_orchestrator", _fake)
+    await handlers.handle_message(update, ctx)
+    assert called["count"] == 0
+    ctx.bot.send_message.assert_not_called()
 
 
 @pytest.mark.asyncio

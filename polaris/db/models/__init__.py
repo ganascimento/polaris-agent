@@ -13,6 +13,7 @@ from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
 from polaris.db.models.ingestion_log import IngestionLogModel
 from polaris.db.models.llm_config import LLMConfigModel
 from polaris.db.models.llm_usage import LLMUsageModel
+from polaris.db.models.locale_config import LocaleConfigModel
 from polaris.db.models.long_term_commitment import LongTermCommitmentModel
 from polaris.db.models.market_rate import MarketRateModel
 from polaris.db.models.transaction_category_cache import TransactionCategoryCacheModel
@@ -33,6 +34,7 @@ __all__ = [
     "IngestionLogModel",
     "LLMConfigModel",
     "LLMUsageModel",
+    "LocaleConfigModel",
     "LongTermCommitmentModel",
     "MarketRateModel",
     "TransactionCategoryCacheModel",

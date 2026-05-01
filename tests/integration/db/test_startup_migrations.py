@@ -59,7 +59,7 @@ def test_first_boot_no_db_runs_upgrade(isolated_data_dir):
     engine = create_engine(f"sqlite:///{db_path}", future=True)
     try:
         tables = set(inspect(engine).get_table_names()) - {"alembic_version"}
-        assert len(tables) == 18
+        assert len(tables) == 19
     finally:
         engine.dispose()
 
@@ -80,7 +80,7 @@ def test_existing_db_creates_backup_then_upgrades(isolated_data_dir):
     engine = create_engine(f"sqlite:///{db_path}", future=True)
     try:
         tables = set(inspect(engine).get_table_names()) - {"alembic_version"}
-        assert len(tables) == 18
+        assert len(tables) == 19
     finally:
         engine.dispose()
 

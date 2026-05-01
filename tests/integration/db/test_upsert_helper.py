@@ -23,6 +23,16 @@ def _count(session, model) -> int:
     return session.scalar(select(func.count()).select_from(model))
 
 
+@pytest.fixture(autouse=True)
+def _wipe_alert_config(integration_db_session):
+    """Migration 0005 pre-populates `alert_config` with 12 default rows; this
+    file uses that table as a generic playground for the upsert helper, so we
+    wipe before each test. The session-level transaction rollback restores
+    the rows after the test."""
+    integration_db_session.execute(text("DELETE FROM alert_config"))
+    integration_db_session.flush()
+
+
 def test_upsert_inserts_new_row(integration_db_session):
     upsert(
         integration_db_session,

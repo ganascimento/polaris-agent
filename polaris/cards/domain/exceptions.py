@@ -30,3 +30,31 @@ class CardClosingDayAlreadySetError(CardsDomainError):
         super().__init__(f"closing_day already {current}; refusing to overwrite with {attempted}")
         self.current = current
         self.attempted = attempted
+
+
+class CardNotFoundError(CardsDomainError):
+    pass
+
+
+class AmbiguousCardError(CardsDomainError):
+    def __init__(self, candidates: list) -> None:
+        self.candidates = candidates
+        super().__init__(f"ambiguous: {len(candidates)} cards match")
+
+
+class CardAlreadyDisabledError(CardsDomainError):
+    pass
+
+
+class PurchaseNotFoundError(CardsDomainError):
+    pass
+
+
+class AmbiguousPurchaseError(CardsDomainError):
+    def __init__(self, candidates: list) -> None:
+        self.candidates = candidates
+        super().__init__(f"ambiguous: {len(candidates)} purchases match")
+
+
+class InvoiceNotFoundError(CardsDomainError):
+    pass

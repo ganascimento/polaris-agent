@@ -1,11 +1,15 @@
 from polaris.expenses.domain.bank_transaction import BankTransaction
 from polaris.expenses.domain.exceptions import (
+    AmbiguousEntryError,
+    AmbiguousTemplateError,
     EntryAlreadyPaidError,
+    EntryNotFoundError,
     InvalidBankTransactionError,
     InvalidFixedExpenseEntryError,
     InvalidTemplateError,
     TemplateAlreadyActiveError,
     TemplateAlreadyDisabledError,
+    TemplateNotFoundError,
     TransactionAlreadyAssignedError,
 )
 from polaris.expenses.domain.fixed_expense_entry import FixedExpenseEntry
@@ -25,10 +29,13 @@ from polaris.expenses.service import (
 )
 
 __all__ = [
+    "AmbiguousEntryError",
+    "AmbiguousTemplateError",
     "BankTransaction",
     "BankTransactionRepository",
     "DeltaSyncResult",
     "EntryAlreadyPaidError",
+    "EntryNotFoundError",
     "ExpensesService",
     "FixedExpenseEntry",
     "FixedExpenseEntryRepository",
@@ -43,5 +50,6 @@ __all__ = [
     "StatementPendingQuestion",
     "TemplateAlreadyActiveError",
     "TemplateAlreadyDisabledError",
+    "TemplateNotFoundError",
     "TransactionAlreadyAssignedError",
 ]

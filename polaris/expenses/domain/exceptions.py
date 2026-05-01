@@ -38,3 +38,23 @@ class TransactionAlreadyAssignedError(ExpensesDomainError):
         )
         self.current_entry_id = current_entry_id
         self.attempted_entry_id = attempted_entry_id
+
+
+class EntryNotFoundError(ExpensesDomainError):
+    pass
+
+
+class TemplateNotFoundError(ExpensesDomainError):
+    pass
+
+
+class AmbiguousEntryError(ExpensesDomainError):
+    def __init__(self, candidates: list) -> None:
+        self.candidates = candidates
+        super().__init__(f"ambiguous: {len(candidates)} candidates match")
+
+
+class AmbiguousTemplateError(ExpensesDomainError):
+    def __init__(self, candidates: list) -> None:
+        self.candidates = candidates
+        super().__init__(f"ambiguous: {len(candidates)} templates match")

@@ -100,8 +100,13 @@ def cli_db(tmp_path, monkeypatch):
     monkeypatch.setattr("polaris.llm.budget.get_session", fake_get_session)
     monkeypatch.setattr("polaris.llm.usage_callback.get_session", fake_get_session)
 
+    from polaris.i18n.translator import invalidate_current_locale
+
+    invalidate_current_locale()
+
     yield engine, fake_get_session
 
     engine.dispose()
     get_settings.cache_clear()
     _reset_budget()
+    invalidate_current_locale()

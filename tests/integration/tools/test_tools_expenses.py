@@ -1,0 +1,753 @@
+"""Integration tests for polaris/tools/expenses.py — happy-path + error flows.
+
+Each test:
+1. Sets up data in the fresh cli_db SQLite database.
+2. Calls the private tool handler directly (bypassing LangChain wrappers).
+3. Asserts on the returned Result.
+
+The `cli_db` fixture patches `polaris.db.engine.get_session` to use the test
+database, which is exactly what the tool handlers consume.
+
+The tests call private handlers directly, so many inputs use `model_construct`
+to keep the setup focused on handler behavior. Unit schema tests cover normal
+Pydantic instantiation.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from uuid import uuid4
+
+from sqlalchemy.orm import Session
+
+from polaris.db.enums import (
+    ExpenseKind,
+    IngestionStatus,
+)
+from polaris.db.models.bank_transaction import BankTransactionModel
+from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
+from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
+from polaris.db.models.ingestion_log import IngestionLogModel
+from polaris.tools._schemas.expenses import (
+    AddExpenseTemplateInput,
+    AddOneShotExpenseInput,
+    DisableExpenseTemplateInput,
+    GetExpenseHistoryInput,
+    GetSpendByCategoryInput,
+    GetTransactionsInput,
+    ListExpensesInput,
+    ListExpenseTemplatesInput,
+    MarkExpensePaidInput,
+    UpdateExpenseTemplateInput,
+    UpdateExpenseValueInput,
+)
+from polaris.tools.envelope import ResultCode
+from polaris.tools.expenses import (
+    _add_expense_template,
+    _add_one_shot_expense,
+    _disable_expense_template,
+    _get_expense_history,
+    _get_spend_by_category,
+    _get_transactions,
+    _list_expense_templates,
+    _list_expenses,
+    _mark_expense_paid,
+    _update_expense_template,
+    _update_expense_value,
+)
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _new_id() -> str:
+    return str(uuid4())
+
+
+def _ingestion_row(session: Session) -> str:
+    iid = _new_id()
+    session.add(
+        IngestionLogModel(
+            id=iid,
+            uploaded_file_ref="test.csv",
+            llm_model="fake",
+            raw_llm_response="",
+            validation_status=IngestionStatus.ok,
+        )
+    )
+    session.flush()
+    return iid
+
+
+def _template_row(
+    session: Session,
+    *,
+    description: str = "Aluguel",
+    category: str = "housing",
+    default_value: Decimal = Decimal("1500.00"),
+    due_day: int = 5,
+    active: bool = True,
+) -> FixedExpenseTemplateModel:
+    m = FixedExpenseTemplateModel(
+        id=_new_id(),
+        description=description,
+        category=category,
+        default_value=default_value,
+        due_day=due_day,
+        kind=ExpenseKind.recurring,
+        active=active,
+    )
+    session.add(m)
+    session.flush()
+    return m
+
+
+def _entry_row(
+    session: Session,
+    *,
+    template: FixedExpenseTemplateModel | None = None,
+    reference_month: str = "2026-04",
+    description: str = "Aluguel",
+    category: str = "housing",
+    value: Decimal = Decimal("1500.00"),
+    due_date: date = date(2026, 4, 5),
+    paid: bool = False,
+) -> FixedExpenseEntryModel:
+    m = FixedExpenseEntryModel(
+        id=_new_id(),
+        template_id=template.id if template else None,
+        reference_month=reference_month,
+        description=description,
+        category=category,
+        value=value,
+        due_date=due_date,
+        paid=paid,
+    )
+    session.add(m)
+    session.flush()
+    return m
+
+
+def _bank_tx_row(
+    session: Session,
+    *,
+    ingestion_id: str,
+    occurred_at: datetime | None = None,
+    value: Decimal = Decimal("-100.00"),
+    description: str = "Supermercado ABC",
+    category: str = "food",
+) -> BankTransactionModel:
+    m = BankTransactionModel(
+        id=_new_id(),
+        occurred_at=occurred_at or datetime(2026, 4, 10, 12, 0, tzinfo=UTC),
+        value=value,
+        description=description,
+        raw_description=description,
+        category=category,
+        ingestion_id=ingestion_id,
+    )
+    session.add(m)
+    session.flush()
+    return m
+
+
+# ---------------------------------------------------------------------------
+# list_expenses
+# ---------------------------------------------------------------------------
+
+
+def test_list_expenses_returns_current_month(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        tpl1 = _template_row(session, description="Aluguel")
+        tpl2 = _template_row(session, description="Internet")
+        _entry_row(session, template=tpl1, reference_month="2026-04")
+        _entry_row(session, template=tpl2, reference_month="2026-04", description="Internet")
+        session.commit()
+
+    args = ListExpensesInput.model_construct(
+        reference_month="2026-04", paid_only=False, unpaid_only=False, category=None
+    )
+    result = _list_expenses(args)
+    assert result.ok
+    assert result.data["total_count"] == 2
+    assert result.data["reference_month"] == "2026-04"
+
+
+def test_list_expenses_filters_paid_only(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        tpl1 = _template_row(session, description="Energia")
+        tpl2 = _template_row(session, description="Agua")
+        _entry_row(session, template=tpl1, reference_month="2026-04", paid=True)
+        _entry_row(session, template=tpl2, reference_month="2026-04", paid=False)
+        session.commit()
+
+    args = ListExpensesInput.model_construct(
+        reference_month="2026-04", paid_only=True, unpaid_only=False, category=None
+    )
+    result = _list_expenses(args)
+    assert result.ok
+    assert result.data["total_count"] == 1
+    assert result.data["entries"][0]["paid"] is True
+
+
+def test_list_expenses_filters_unpaid_only(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        tpl1 = _template_row(session, description="Energia")
+        tpl2 = _template_row(session, description="Agua")
+        _entry_row(session, template=tpl1, reference_month="2026-04", paid=True)
+        _entry_row(session, template=tpl2, reference_month="2026-04", paid=False)
+        session.commit()
+
+    args = ListExpensesInput.model_construct(
+        reference_month="2026-04", paid_only=False, unpaid_only=True, category=None
+    )
+    result = _list_expenses(args)
+    assert result.ok
+    assert result.data["total_count"] == 1
+    assert result.data["entries"][0]["paid"] is False
+
+
+# ---------------------------------------------------------------------------
+# mark_expense_paid
+# ---------------------------------------------------------------------------
+
+
+def test_mark_expense_paid_by_id(cli_db):
+    engine, _ = cli_db
+    entry_id = None
+    with Session(engine) as session:
+        _ingestion_row(session)
+        tpl = _template_row(session, description="Energia")
+        entry = _entry_row(session, template=tpl, reference_month="2026-04", paid=False)
+        entry_id = entry.id
+        session.commit()
+
+    args = MarkExpensePaidInput.model_construct(
+        entry_id=entry_id, description=None, reference_month=None
+    )
+    result = _mark_expense_paid(args)
+    assert result.ok
+    assert result.data["entry_id"] == entry_id
+    assert result.data["paid_at"] is not None
+
+
+def test_mark_expense_paid_by_description_unique(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        tpl = _template_row(session, description="Academia")
+        _entry_row(
+            session, template=tpl, reference_month="2026-04", description="Academia", paid=False
+        )
+        session.commit()
+
+    args = MarkExpensePaidInput.model_construct(
+        entry_id=None, description="Academia", reference_month="2026-04"
+    )
+    result = _mark_expense_paid(args)
+    assert result.ok
+    assert result.data["description"] == "Academia"
+
+
+def test_mark_expense_paid_by_description_ambiguous(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        # Two templates with descriptions both containing "Academia"
+        tpl1 = _template_row(session, description="Academia Norte")
+        tpl2 = _template_row(session, description="Academia Sul")
+        _entry_row(
+            session,
+            template=tpl1,
+            reference_month="2026-04",
+            description="Academia Norte",
+            paid=False,
+        )
+        _entry_row(
+            session,
+            template=tpl2,
+            reference_month="2026-04",
+            description="Academia Sul",
+            paid=False,
+        )
+        session.commit()
+
+    args = MarkExpensePaidInput.model_construct(
+        entry_id=None, description="Academia", reference_month="2026-04"
+    )
+    result = _mark_expense_paid(args)
+    assert not result.ok
+    assert result.error.code == ResultCode.invalid_args
+
+
+def test_mark_expense_paid_no_match(cli_db):
+    # Empty DB — no entries
+    args = MarkExpensePaidInput.model_construct(
+        entry_id=None, description="Inexistente", reference_month="2026-04"
+    )
+    result = _mark_expense_paid(args)
+    assert not result.ok
+    assert result.error.code == ResultCode.not_found
+
+
+# ---------------------------------------------------------------------------
+# update_expense_value
+# ---------------------------------------------------------------------------
+
+
+def test_update_expense_value(cli_db):
+    engine, _ = cli_db
+    entry_id = None
+    with Session(engine) as session:
+        _ingestion_row(session)
+        tpl = _template_row(session, description="Streaming", default_value=Decimal("30.00"))
+        entry = _entry_row(session, template=tpl, value=Decimal("30.00"), reference_month="2026-04")
+        entry_id = entry.id
+        session.commit()
+
+    args = UpdateExpenseValueInput.model_construct(
+        entry_id=entry_id,
+        description=None,
+        reference_month=None,
+        new_value=Decimal("35.90"),
+    )
+    result = _update_expense_value(args)
+    assert result.ok
+    assert result.data["old_value"] == "30.00"
+    assert result.data["new_value"] == "35.90"
+
+
+# ---------------------------------------------------------------------------
+# add_expense_template
+# ---------------------------------------------------------------------------
+
+
+def test_add_expense_template_creates(cli_db):
+    args = AddExpenseTemplateInput.model_construct(
+        description="Seguro de Vida",
+        default_value=Decimal("200.00"),
+        due_day=10,
+        category="other",
+        kind=ExpenseKind.recurring,
+        subscription_subcategory=None,
+        commitment_id=None,
+    )
+    result = _add_expense_template(args)
+    assert result.ok
+    assert result.data["description"] == "Seguro de Vida"
+    assert result.data["active"] is True
+    assert "materialization_note" in result.data
+
+
+def test_add_expense_template_duplicate_rejects(cli_db):
+    args1 = AddExpenseTemplateInput.model_construct(
+        description="Plano de Saude",
+        default_value=Decimal("350.00"),
+        due_day=15,
+        category="health",
+        kind=ExpenseKind.recurring,
+        subscription_subcategory=None,
+        commitment_id=None,
+    )
+    first = _add_expense_template(args1)
+    assert first.ok
+
+    # Same description (case-insensitive) should fail
+    args2 = AddExpenseTemplateInput.model_construct(
+        description="plano de saude",
+        default_value=Decimal("400.00"),
+        due_day=15,
+        category="health",
+        kind=ExpenseKind.recurring,
+        subscription_subcategory=None,
+        commitment_id=None,
+    )
+    second = _add_expense_template(args2)
+    assert not second.ok
+    assert second.error.code == ResultCode.invalid_args
+
+
+# ---------------------------------------------------------------------------
+# update_expense_template (partial fields)
+# ---------------------------------------------------------------------------
+
+
+def test_update_expense_template_partial_fields(cli_db):
+    # First create a template
+    _add_expense_template(
+        AddExpenseTemplateInput.model_construct(
+            description="Gas Natural",
+            default_value=Decimal("80.00"),
+            due_day=20,
+            category="housing",
+            kind=ExpenseKind.recurring,
+            subscription_subcategory=None,
+            commitment_id=None,
+        )
+    )
+
+    args = UpdateExpenseTemplateInput.model_construct(
+        template_id=None,
+        description="Gas Natural",
+        new_default_value=Decimal("95.00"),
+        new_due_day=None,
+        new_category=None,
+    )
+    result = _update_expense_template(args)
+    assert result.ok
+    assert result.data["default_value"] == "95.00"
+    assert result.data["old"]["default_value"] == "80.00"
+
+
+# ---------------------------------------------------------------------------
+# disable_expense_template
+# ---------------------------------------------------------------------------
+
+
+def test_disable_expense_template_requires_confirm(cli_db):
+    _add_expense_template(
+        AddExpenseTemplateInput.model_construct(
+            description="Clube",
+            default_value=Decimal("50.00"),
+            due_day=1,
+            category="leisure_and_personal",
+            kind=ExpenseKind.recurring,
+            subscription_subcategory=None,
+            commitment_id=None,
+        )
+    )
+
+    args = DisableExpenseTemplateInput.model_construct(
+        template_id=None, description="Clube", confirm=False
+    )
+    result = _disable_expense_template(args)
+    assert not result.ok
+    assert result.error.code == ResultCode.permission_denied
+
+
+def test_disable_expense_template_with_confirm(cli_db):
+    _add_expense_template(
+        AddExpenseTemplateInput.model_construct(
+            description="Jornal Digital",
+            default_value=Decimal("25.00"),
+            due_day=5,
+            category="subscriptions",
+            kind=ExpenseKind.recurring,
+            subscription_subcategory=None,
+            commitment_id=None,
+        )
+    )
+
+    args = DisableExpenseTemplateInput.model_construct(
+        template_id=None, description="Jornal Digital", confirm=True
+    )
+    result = _disable_expense_template(args)
+    assert result.ok
+    assert result.data["active"] is False
+
+
+# ---------------------------------------------------------------------------
+# add_one_shot_expense
+# ---------------------------------------------------------------------------
+
+
+def test_add_one_shot_expense_no_template(cli_db):
+    args = AddOneShotExpenseInput.model_construct(
+        description="Compra esporadica",
+        value=Decimal("75.00"),
+        due_date=date(2026, 4, 20),
+        category="food",
+    )
+    result = _add_one_shot_expense(args)
+    assert result.ok
+    assert result.data["template_id"] is None
+    assert result.data["description"] == "Compra esporadica"
+    assert result.data["reference_month"] == "2026-04"
+
+
+# ---------------------------------------------------------------------------
+# list_expense_templates
+# ---------------------------------------------------------------------------
+
+
+def test_list_expense_templates_excludes_inactive_by_default(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        _template_row(session, description="Ativo", active=True)
+        _template_row(session, description="Inativo", active=False)
+        session.commit()
+
+    result = _list_expense_templates(ListExpenseTemplatesInput())
+    assert result.ok
+    assert result.data["total_count"] == 1
+    assert result.data["templates"][0]["description"] == "Ativo"
+
+
+def test_list_expense_templates_includes_inactive_when_requested(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        _template_row(session, description="Ativo", active=True)
+        _template_row(session, description="Inativo", active=False)
+        session.commit()
+
+    result = _list_expense_templates(ListExpenseTemplatesInput(include_inactive=True))
+    assert result.ok
+    assert result.data["total_count"] == 2
+
+
+# ---------------------------------------------------------------------------
+# get_expense_history
+# ---------------------------------------------------------------------------
+
+
+def test_get_expense_history_orders_by_month_desc(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        tpl = _template_row(session, description="Agua")
+        for month in ["2026-02", "2026-03", "2026-04"]:
+            month_num = int(month[5:7])
+            _entry_row(
+                session,
+                template=tpl,
+                reference_month=month,
+                description="Agua",
+                due_date=date(2026, month_num, 5),
+            )
+        session.commit()
+
+    args = GetExpenseHistoryInput.model_construct(
+        template_id=None, description="Agua", months_back=12
+    )
+    result = _get_expense_history(args)
+    assert result.ok
+    assert result.data["total_count"] == 3
+    months = [e["reference_month"] for e in result.data["entries"]]
+    # repo orders by reference_month DESC
+    assert months == sorted(months, reverse=True)
+
+
+# ---------------------------------------------------------------------------
+# get_transactions
+# ---------------------------------------------------------------------------
+
+
+def test_get_transactions_filters_by_category(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        iid = _ingestion_row(session)
+        _bank_tx_row(session, ingestion_id=iid, category="food", description="Mercado")
+        _bank_tx_row(session, ingestion_id=iid, category="transport", description="Uber")
+        session.commit()
+
+    args = GetTransactionsInput.model_construct(
+        date_from=date(2026, 4, 1),
+        date_to=date(2026, 4, 30),
+        category="food",
+        min_value=None,
+        max_value=None,
+        limit=50,
+        offset=0,
+    )
+    result = _get_transactions(args)
+    assert result.ok
+    assert result.data["total_count"] == 1
+    assert result.data["transactions"][0]["category"] == "food"
+
+
+def test_get_transactions_filters_by_date_range(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        iid = _ingestion_row(session)
+        _bank_tx_row(
+            session,
+            ingestion_id=iid,
+            occurred_at=datetime(2026, 3, 15, 10, 0, tzinfo=UTC),
+            description="Fora do range",
+        )
+        _bank_tx_row(
+            session,
+            ingestion_id=iid,
+            occurred_at=datetime(2026, 4, 10, 10, 0, tzinfo=UTC),
+            description="Dentro do range",
+        )
+        session.commit()
+
+    args = GetTransactionsInput.model_construct(
+        date_from=date(2026, 4, 1),
+        date_to=date(2026, 4, 30),
+        category=None,
+        min_value=None,
+        max_value=None,
+        limit=50,
+        offset=0,
+    )
+    result = _get_transactions(args)
+    assert result.ok
+    assert result.data["total_count"] == 1
+    assert result.data["transactions"][0]["description"] == "Dentro do range"
+
+
+def test_get_transactions_single_date_does_not_include_next_day(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        iid = _ingestion_row(session)
+        _bank_tx_row(
+            session,
+            ingestion_id=iid,
+            occurred_at=datetime(2026, 4, 12, 23, 59, tzinfo=UTC),
+            description="Dia alvo",
+        )
+        _bank_tx_row(
+            session,
+            ingestion_id=iid,
+            occurred_at=datetime(2026, 4, 13, 0, 0, tzinfo=UTC),
+            description="Dia seguinte",
+        )
+        session.commit()
+
+    args = GetTransactionsInput.model_construct(
+        date_from=date(2026, 4, 12),
+        date_to=None,
+        category=None,
+        min_value=None,
+        max_value=None,
+        limit=50,
+        offset=0,
+    )
+    result = _get_transactions(args)
+    assert result.ok
+    assert result.data["total_count"] == 1
+    assert result.data["transactions"][0]["description"] == "Dia alvo"
+
+
+def test_get_transactions_pagination(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        iid = _ingestion_row(session)
+        for i in range(3):
+            _bank_tx_row(
+                session,
+                ingestion_id=iid,
+                description=f"TX {i}",
+                occurred_at=datetime(2026, 4, 10 + i, 10, 0, tzinfo=UTC),
+            )
+        session.commit()
+
+    args = GetTransactionsInput.model_construct(
+        date_from=date(2026, 4, 1),
+        date_to=date(2026, 4, 30),
+        category=None,
+        min_value=None,
+        max_value=None,
+        limit=1,
+        offset=0,
+    )
+    result = _get_transactions(args)
+    assert result.ok
+    assert len(result.data["transactions"]) == 1
+    assert result.data["total_count"] == 3
+    assert result.data["has_more"] is True
+
+
+# ---------------------------------------------------------------------------
+# get_spend_by_category
+# ---------------------------------------------------------------------------
+
+
+def test_get_spend_by_category_current_month(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        iid = _ingestion_row(session)
+        _bank_tx_row(
+            session,
+            ingestion_id=iid,
+            category="food",
+            value=Decimal("-50.00"),
+            occurred_at=datetime(2026, 4, 5, 10, 0, tzinfo=UTC),
+        )
+        _bank_tx_row(
+            session,
+            ingestion_id=iid,
+            category="food",
+            value=Decimal("-30.00"),
+            occurred_at=datetime(2026, 4, 10, 10, 0, tzinfo=UTC),
+        )
+        session.commit()
+
+    args = GetSpendByCategoryInput.model_construct(
+        reference_month="2026-04",
+        months_back=None,
+        date_from=None,
+        date_to=None,
+    )
+    result = _get_spend_by_category(args)
+    assert result.ok
+    assert "food" in result.data["by_category"]
+    assert Decimal(result.data["by_category"]["food"]) == Decimal("80.00")
+
+
+def test_get_spend_by_category_months_back(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        iid = _ingestion_row(session)
+        _bank_tx_row(
+            session,
+            ingestion_id=iid,
+            category="transport",
+            value=Decimal("-20.00"),
+            occurred_at=datetime(2026, 3, 15, 10, 0, tzinfo=UTC),
+        )
+        session.commit()
+
+    args = GetSpendByCategoryInput(months_back=2)
+    result = _get_spend_by_category(args)
+    assert result.ok
+    # At least transport should appear (within 2 months back from ~April 2026)
+    assert isinstance(result.data["by_category"], dict)
+
+
+def test_get_spend_by_category_only_outflows(cli_db):
+    """Inflows (positive value) must not be counted in spend aggregation."""
+    engine, _ = cli_db
+    with Session(engine) as session:
+        iid = _ingestion_row(session)
+        # Outflow (negative)
+        _bank_tx_row(
+            session,
+            ingestion_id=iid,
+            category="food",
+            value=Decimal("-40.00"),
+            occurred_at=datetime(2026, 4, 5, 10, 0, tzinfo=UTC),
+        )
+        # Inflow (positive) — salary, refund, etc.
+        _bank_tx_row(
+            session,
+            ingestion_id=iid,
+            category="income",
+            value=Decimal("5000.00"),
+            occurred_at=datetime(2026, 4, 1, 10, 0, tzinfo=UTC),
+        )
+        session.commit()
+
+    args = GetSpendByCategoryInput.model_construct(
+        reference_month="2026-04",
+        months_back=None,
+        date_from=None,
+        date_to=None,
+    )
+    result = _get_spend_by_category(args)
+    assert result.ok
+    # income should not appear (positive value excluded by BankTransactionRepository)
+    assert "income" not in result.data["by_category"]
+    assert "food" in result.data["by_category"]

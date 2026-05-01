@@ -21,10 +21,10 @@ from telegram.ext import ContextTypes
 
 from polaris.bot.gateway import authorize_or_log
 from polaris.bot.handlers._messages import (
-    BUDGET_EXCEEDED_TEMPLATE,
-    CONFIRM_CLASSIFICATION_TEMPLATE,
-    PDF_IMAGE_REJECTED,
-    UNKNOWN_FILE,
+    budget_exceeded,
+    confirm_classification,
+    pdf_image_rejected,
+    unknown_file,
 )
 from polaris.bot.handlers._payload import encode_pending_state, new_token
 from polaris.bot.handlers.inline_keyboard import confirm_classification_keyboard
@@ -112,7 +112,7 @@ def classify_and_save_state(
                     persisted_path=persisted_path,
                     error_message=str(exc),
                 )
-                return PDF_IMAGE_REJECTED, None
+                return pdf_image_rejected(), None
             except UnknownFileError as exc:
                 logger.warning("file_handler: unknown file rejected for {}", original_name)
                 session.rollback()
@@ -120,7 +120,7 @@ def classify_and_save_state(
                     persisted_path=persisted_path,
                     error_message=str(exc),
                 )
-                return UNKNOWN_FILE, None
+                return unknown_file(), None
             except BudgetExceededError as exc:
                 logger.warning("file_handler: budget exceeded: {}", exc)
                 session.rollback()
@@ -129,7 +129,7 @@ def classify_and_save_state(
                     error_message=f"budget exceeded: {exc}",
                 )
                 return (
-                    BUDGET_EXCEEDED_TEMPLATE.format(next_reset="próximo mês"),
+                    budget_exceeded(spent=exc.current_spend, limit=exc.budget),
                     None,
                 )
 
@@ -153,7 +153,7 @@ def classify_and_save_state(
             )
             session.commit()
             logger.info("file_handler: classified {} as {}", original_name, category)
-            reply = CONFIRM_CLASSIFICATION_TEMPLATE.format(category=_category_label(category))
+            reply = confirm_classification(category=_category_label(category))
             return reply, category
     except Exception:
         logger.exception("file_handler: classification failed")

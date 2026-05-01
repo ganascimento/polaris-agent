@@ -26,18 +26,18 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from polaris.bot.handlers._messages import (
-    ALREADY_PROCESSED,
-    CANCELED,
-    CARD_AMBIGUOUS_TEMPLATE,
-    CARD_NOT_FOUND_TEMPLATE,
-    DELTA_AMBIGUOUS_MATCH_TEMPLATE,
-    INVOICE_AMBIGUOUS_MATCH_TEMPLATE,
-    REGISTER_NEW_CARD_PLACEHOLDER,
-    SESSION_EXPIRED,
-    STATEMENT_AMBIGUOUS_MATCH_TEMPLATE,
-    SUMMARY_INVOICE_TEMPLATE,
-    SUMMARY_SPREADSHEET_TEMPLATE,
-    SUMMARY_STATEMENT_TEMPLATE,
+    already_processed,
+    canceled,
+    card_ambiguous,
+    card_not_found,
+    delta_ambiguous_match,
+    invoice_ambiguous_match,
+    register_new_card_placeholder,
+    session_expired,
+    statement_ambiguous_match,
+    summary_invoice,
+    summary_spreadsheet,
+    summary_statement,
 )
 from polaris.bot.handlers._payload import (
     encode_pending_state,
@@ -82,7 +82,7 @@ def _format_value(value: Decimal) -> str:
 
 
 def _summary_for_spreadsheet(result) -> str:
-    return SUMMARY_SPREADSHEET_TEMPLATE.format(
+    return summary_spreadsheet(
         created=len(result.created),
         updated=len(result.updated),
         disabled=len(result.disabled),
@@ -91,7 +91,7 @@ def _summary_for_spreadsheet(result) -> str:
 
 
 def _summary_for_invoice(result) -> str:
-    return SUMMARY_INVOICE_TEMPLATE.format(
+    return summary_invoice(
         purchases_created=len(result.created_purchases),
         purchases_matched=len(result.matched_purchases),
         lines=len(result.created_lines),
@@ -99,7 +99,7 @@ def _summary_for_invoice(result) -> str:
 
 
 def _summary_for_statement(result) -> str:
-    return SUMMARY_STATEMENT_TEMPLATE.format(
+    return summary_statement(
         created=len(result.created_transactions),
         updated=len(result.updated_transactions),
         duplicates=result.duplicates,
@@ -135,17 +135,17 @@ def _summarise_invoice_pending(pending) -> str | None:
         last_four = (
             pending.parse_header.last_four_digits if pending.parse_header is not None else "?"
         )
-        return CARD_NOT_FOUND_TEMPLATE.format(last_four=last_four)
+        return card_not_found(last_four=last_four)
     if pending.kind == "card_ambiguous":
         last_four = (
             pending.parse_header.last_four_digits if pending.parse_header is not None else "?"
         )
-        return CARD_AMBIGUOUS_TEMPLATE.format(last_four=last_four)
+        return card_ambiguous(last_four=last_four)
     if pending.kind == "ambiguous_match":
         line = pending.parsed_line
         if line is None:
             return None
-        return INVOICE_AMBIGUOUS_MATCH_TEMPLATE.format(
+        return invoice_ambiguous_match(
             description=line.description, value=_format_value(line.value)
         )
     return None
@@ -254,7 +254,7 @@ def _confirm_spreadsheet(
         payload=next_payload,
         now=now,
     )
-    header = DELTA_AMBIGUOUS_MATCH_TEMPLATE.format(
+    header = delta_ambiguous_match(
         description=pending.parsed_row.description,
         value=_format_value(pending.parsed_row.value),
     )
@@ -346,9 +346,7 @@ def _confirm_invoice(
         payload=next_payload,
         now=now,
     )
-    header = INVOICE_AMBIGUOUS_MATCH_TEMPLATE.format(
-        description=line.description, value=_format_value(line.value)
-    )
+    header = invoice_ambiguous_match(description=line.description, value=_format_value(line.value))
     return header, candidates
 
 
@@ -415,7 +413,7 @@ def _confirm_statement(
         payload=next_payload,
         now=now,
     )
-    header = STATEMENT_AMBIGUOUS_MATCH_TEMPLATE.format(
+    header = statement_ambiguous_match(
         description=pending.parsed_tx.description,
         value=_format_value(pending.parsed_tx.value),
     )
@@ -446,7 +444,7 @@ def resolve_choice(
         # We don't reset to idle yet — placeholder UX leaves session waiting,
         # but for MVP we just message and reset.
         reset_to_idle(session, telegram_user_id, now=now)
-        return REGISTER_NEW_CARD_PLACEHOLDER
+        return register_new_card_placeholder()
 
     if pending_kind == "delta_ambiguous":
         return _resolve_delta_ambiguous(
@@ -749,23 +747,23 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
         row = get_or_create_session(session, user_id)
         if row.state == ConversationState.idle:
-            await query.edit_message_text(ALREADY_PROCESSED)
+            await query.edit_message_text(already_processed())
             return
         if is_expired(row):
             reset_to_idle(session, user_id)
             session.commit()
-            await query.edit_message_text(SESSION_EXPIRED)
+            await query.edit_message_text(session_expired())
             return
         payload = row.state_payload or {}
         if payload.get("token") != token:
-            await query.edit_message_text(ALREADY_PROCESSED)
+            await query.edit_message_text(already_processed())
             return
 
         try:
             if kind == "cancel":
                 reset_to_idle(session, user_id)
                 session.commit()
-                await query.edit_message_text(CANCELED)
+                await query.edit_message_text(canceled())
                 return
 
             if kind == "confirm":

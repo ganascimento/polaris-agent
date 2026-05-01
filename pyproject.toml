@@ -44,6 +44,9 @@ polaris = "polaris.cli.main:app"
 include = ["polaris*"]
 exclude = ["tests*", "migrations*"]
 
+[tool.setuptools.package-data]
+"polaris.i18n.locales" = ["*.json"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"

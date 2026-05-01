@@ -72,12 +72,20 @@ def upsert(
     _validate_columns(table, conflict_columns, resolved_update)
 
     stmt = sqlite_insert(table).values(rows)
-    set_dict = {name: stmt.excluded[name] for name in resolved_update}
-    stmt = stmt.on_conflict_do_update(
-        index_elements=list(conflict_columns),
-        index_where=conflict_where,
-        set_=set_dict,
-    )
+    if resolved_update:
+        set_dict = {name: stmt.excluded[name] for name in resolved_update}
+        stmt = stmt.on_conflict_do_update(
+            index_elements=list(conflict_columns),
+            index_where=conflict_where,
+            set_=set_dict,
+        )
+    else:
+        # update_columns=[] explicitly opts out of updates: insert-only on
+        # conflict (used by data-bootstrap callers that must preserve user edits).
+        stmt = stmt.on_conflict_do_nothing(
+            index_elements=list(conflict_columns),
+            index_where=conflict_where,
+        )
     session.execute(stmt)
 
 

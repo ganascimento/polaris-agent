@@ -50,3 +50,15 @@ class CreditCardPurchase:
             )
         self.last_installment_month = new
         return True
+
+    def installments_remaining(self, *, current_month: str) -> int:
+        if self.last_installment_month < current_month:
+            return 0
+        cy, cm = (int(x) for x in current_month.split("-"))
+        ly, lm = (int(x) for x in self.last_installment_month.split("-"))
+        remaining = (ly - cy) * 12 + (lm - cm) + 1
+        return min(self.installments_total, remaining)
+
+    def installments_paid(self, *, current_month: str) -> int:
+        remaining = self.installments_remaining(current_month=current_month)
+        return self.installments_total - remaining

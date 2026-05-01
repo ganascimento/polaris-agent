@@ -1,63 +1,96 @@
-"""Hardcoded pt-BR strings used by the upload handlers.
+"""Bot user-facing message helpers — thin wrappers over `t()`.
 
-Will be replaced by the i18n layer (feature 42). Keeping all strings together
-makes the migration mechanical.
+Every string the bot sends to the user resolves through `polaris.i18n.t()`,
+which reads the active locale from `locale_config` and looks up the catalog
+in `polaris/i18n/locales/<locale>.json`. Adding a new message means: add the
+key to both JSONs, then add a helper here.
 """
 
-PDF_IMAGE_REJECTED = (
-    "Recebi um PDF em formato de imagem. Por favor, envie a versão em texto "
-    "ou exporte do app do banco/cartão como PDF de texto."
-)
+from __future__ import annotations
 
-UNKNOWN_FILE = (
-    "Não consegui identificar esse arquivo. Esperava planilha de gastos, "
-    "fatura de cartão ou extrato bancário."
-)
+from polaris.i18n import t
 
-BUDGET_EXCEEDED_TEMPLATE = "Limite mensal de uso da IA atingido. Reset em {next_reset}."
 
-CONFIRM_CLASSIFICATION_TEMPLATE = (
-    "Identifiquei isso como **{category}**. Confirma para que eu processe?"
-)
+def pdf_image_rejected() -> str:
+    return t("bot.pdf_image_rejected")
 
-CONFIRM_PARSE_TEMPLATE = "Identifiquei {summary}. Confirma para que eu salve?"
 
-CANCELED = "Operação cancelada. Você pode reenviar quando quiser."
+def unknown_file() -> str:
+    return t("bot.unknown_file")
 
-SESSION_EXPIRED = "Sessão expirou. Por favor reenvie o arquivo."
 
-ALREADY_PROCESSED = "Essa ação já foi processada."
+def budget_exceeded(*, spent: object, limit: object) -> str:
+    return t("bot.budget_exceeded", spent=spent, limit=limit)
 
-CARD_NOT_FOUND_TEMPLATE = (
-    "Identifiquei uma fatura mas não reconheci o cartão (final {last_four}). "
-    "Qual desses é o seu cartão?"
-)
 
-CARD_AMBIGUOUS_TEMPLATE = "Encontrei mais de um cartão com final {last_four}. Qual desses é o seu?"
+def confirm_classification(*, category: str) -> str:
+    return t("bot.confirm_classification", category=category)
 
-REGISTER_NEW_CARD_PLACEHOLDER = (
-    "Cadastro via chat ainda não implementado; por favor cadastre via CLI: "
-    "`polaris cards add <nickname> <last_four> <brand>`."
-)
 
-INVOICE_AMBIGUOUS_MATCH_TEMPLATE = "A linha '{description}' R$ {value} pode ser parcela de:"
+def confirm_parse(*, summary: str) -> str:
+    return t("bot.confirm_parse", summary=summary)
 
-STATEMENT_AMBIGUOUS_MATCH_TEMPLATE = (
-    "A transação '{description}' R$ {value} casa com qual gasto fixo?"
-)
 
-DELTA_AMBIGUOUS_MATCH_TEMPLATE = "A linha '{description}' R$ {value} é o mesmo template que:"
+def canceled() -> str:
+    return t("bot.canceled")
 
-SUMMARY_SPREADSHEET_TEMPLATE = (
-    "{created} criados, {updated} atualizados, {disabled} desativados, {unchanged} sem mudança."
-)
 
-SUMMARY_INVOICE_TEMPLATE = (
-    "{purchases_created} compras novas, {purchases_matched} compras casadas, "
-    "{lines} linhas registradas."
-)
+def session_expired() -> str:
+    return t("bot.session_expired")
 
-SUMMARY_STATEMENT_TEMPLATE = (
-    "{created} transações novas, {updated} atualizadas, {duplicates} duplicatas, "
-    "{paid} entradas marcadas como pagas."
-)
+
+def already_processed() -> str:
+    return t("bot.already_processed")
+
+
+def card_not_found(*, last_four: str) -> str:
+    return t("bot.card_not_found", last_four=last_four)
+
+
+def card_ambiguous(*, last_four: str) -> str:
+    return t("bot.card_ambiguous", last_four=last_four)
+
+
+def register_new_card_placeholder() -> str:
+    return t("bot.register_new_card_placeholder")
+
+
+def invoice_ambiguous_match(*, description: str, value: object) -> str:
+    return t("bot.invoice_ambiguous_match", description=description, value=value)
+
+
+def statement_ambiguous_match(*, description: str, value: object) -> str:
+    return t("bot.statement_ambiguous_match", description=description, value=value)
+
+
+def delta_ambiguous_match(*, description: str, value: object) -> str:
+    return t("bot.delta_ambiguous_match", description=description, value=value)
+
+
+def summary_spreadsheet(*, created: int, updated: int, disabled: int, unchanged: int) -> str:
+    return t(
+        "bot.summary_spreadsheet",
+        created=created,
+        updated=updated,
+        disabled=disabled,
+        unchanged=unchanged,
+    )
+
+
+def summary_invoice(*, purchases_created: int, purchases_matched: int, lines: int) -> str:
+    return t(
+        "bot.summary_invoice",
+        purchases_created=purchases_created,
+        purchases_matched=purchases_matched,
+        lines=lines,
+    )
+
+
+def summary_statement(*, created: int, updated: int, duplicates: int, paid: int) -> str:
+    return t(
+        "bot.summary_statement",
+        created=created,
+        updated=updated,
+        duplicates=duplicates,
+        paid=paid,
+    )

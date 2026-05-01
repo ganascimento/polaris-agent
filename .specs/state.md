@@ -73,16 +73,16 @@
 
 | #   | Feature                    | Status   | Depende        | Use cases | Notes                                                                                                                                           |
 | --- | -------------------------- | -------- | -------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 33  | tool_loader_dispatcher     | pendente | 10, 14, 41, 42 | §5        | Function calling + 2-turn lazy loading (classifica grupo → carrega subset)                                                                      |
-| 34  | tools_expenses             | pendente | 03, 33         | §5        | `list_expenses`, `mark_expense_paid`, `update_expense_value`, `get_transactions`, `get_spend_by_category`, `correct_transaction_category`, etc. |
-| 35  | tools_cards                | pendente | 03, 33         | §5        | `list_cards`, `add_card`, `list_invoices`, `list_purchases_active`, etc.                                                                        |
-| 36  | tools_forecasts            | pendente | 03, 33         | §5, §8    | `forecast_month_close`, `forecast_card_freed`, `get_pattern_insights`                                                                           |
-| 37  | tools_alerts               | pendente | 33, 46         | §5, §7    | `list_alerts`, `enable_alert`, `disable_alert`, `update_alert_threshold`                                                                        |
+| 33  | tool_loader_dispatcher     | concluida | 10, 14, 41, 42 | §5        | Function calling + 2-turn lazy loading (classifica grupo → carrega subset)                                                                      |
+| 34  | tools_expenses             | concluida | 03, 33         | §5        | `list_expenses`, `mark_expense_paid`, `update_expense_value`, `get_transactions`, `get_spend_by_category`, `correct_transaction_category`, etc. |
+| 35  | tools_cards                | concluida | 03, 33         | §5        | `list_cards`, `add_card`, `list_invoices`, `list_purchases_active`, etc.                                                                        |
+| 36  | tools_forecasts            | concluida | 03, 33         | §5, §8    | `forecast_month_close`, `forecast_card_freed`, `get_pattern_insights`                                                                           |
+| 37  | tools_alerts               | concluida | 33, 46         | §5, §7    | `list_alerts`, `enable_alert`, `disable_alert`, `update_alert_threshold`                                                                        |
 | 38  | tools_analysis             | pendente | 33, 65         | §6        | `evaluate_purchase` (dispatch debate), `get_recent_decisions` (cross-block: depende do debate completo)                                         |
 | 39  | tools_system               | pendente | 33, 09, 16, 66 | §5, §10   | `get/set_locale`, `get_llm_config`, `get_llm_stats`, `get_market_rates`, `update_market_rate`                                                   |
-| 40  | conversation_session_state | pendente | 03, 04         | §5        | Máquina de estado + sliding window (`recent_exchanges`); TTLs                                                                                   |
-| 41  | tool_group_cache           | pendente | 40             | §5        | Cache do grupo classificado em `state_payload`; reset ao `idle` ou TTL 30min                                                                    |
-| 42  | i18n_locale                | pendente | 03             | §12       | JSONs `pt-BR.json` / `en-US.json` (camadas 1+2 de §5.6.4) + CLI `polaris locale show/set`                                                       |
+| 40  | conversation_session_state | concluida | 03, 04         | §5        | Máquina de estado + sliding window (`recent_exchanges`); TTLs                                                                                   |
+| 41  | tool_group_cache           | concluida | 40             | §5        | Cache do grupo classificado em `state_payload`; reset ao `idle` ou TTL 30min                                                                    |
+| 42  | i18n_locale                | concluida | 03  | §12       | JSONs `pt-BR.json` / `en-US.json` (camadas 1+2 de §5.6.4) + CLI `polaris locale show/set`                                                       |
 
 ---
 
@@ -100,7 +100,7 @@
 | #   | Feature                | Status   | Depende        | Use cases | Notes                                                                                                   |
 | --- | ---------------------- | -------- | -------------- | --------- | ------------------------------------------------------------------------------------------------------- |
 | 45  | alerts_scheduler       | pendente | 00             | §7        | APScheduler in-process; registry pattern pra cron jobs                                                  |
-| 46  | alert_config_bootstrap | pendente | 03, 04         | §2, §7    | Pré-popula `alert_config` no first-run com 1 linha por alerta do catálogo (defaults de §5.4.3)          |
+| 46  | alert_config_bootstrap | concluida | 03, 04         | §2, §7    | Pré-popula `alert_config` no first-run com 1 linha por alerta do catálogo (defaults de §5.4.3)          |
 | 47  | alert_catalog_rules    | pendente | 03, 46         | §7        | Regras determinísticas dos 12 alertas (SQL); produz `(alert_id, dedup_key, payload)`                    |
 | 48  | alert_formatter_llm    | pendente | 10, 47         | §7        | LLM opcional pra texto natural amigável; pode ser desabilitado                                          |
 | 49  | morning_evening_jobs   | pendente | 45, 47, 48, 27 | §7        | Jobs 08h e 20h (registra também a função de `27` no cron diário)                                        |
@@ -153,21 +153,7 @@
 
 ---
 
-## Resumo
+## Notas cross-block
 
-- **Total:** 75 features (00-74)
-- **Status atual:** todas `pendente`
-- **Fase ativa:** Phase 1 — MVP
-- **Sem dependências (prontas pra começar):** `00_project_skeleton`
-- **Próximas após `00`:** `01`, `02`, `03`, `05` (paralelizáveis)
-- **Cross-block dep notável:** `38_tools_analysis` depende de `65_debate_timeouts` (debate inteiro pronto antes da tool dispatcher) — a tool não pode existir como stub porque o veredito é o retorno principal
-- **Convenção implícita:** scheduler infrastructure (`45`) destrava todos os jobs (`27`, `49`, `50`, `51`); a função de `27` pode ser implementada antes, mas o registro no cron mora em `49`
-
-## Uso pelo orquestrador
-
-`/build-feature` sem argumento pega a próxima feature `pendente` cujas dependências estejam todas `concluida`. Status muda automaticamente conforme o ciclo TDD progride:
-
-- `pendente` → `tdd_phase1` (após escrever testes, aguardando aprovação)
-- `tdd_phase1` → `tdd_rejected` (se usuário pediu revisão)
-- `tdd_phase1` → `em_desenvolvimento` (após aprovação dos testes)
-- `em_desenvolvimento` → `concluida` (após critérios de aceitação satisfeitos)
+- **`38_tools_analysis` depende de `65_debate_timeouts`** — debate inteiro pronto antes da tool dispatcher; a tool não pode existir como stub porque o veredito é o retorno principal.
+- **`45_alerts_scheduler` destrava todos os jobs** (`27`, `49`, `50`, `51`); a função de `27` pode ser implementada antes, mas o registro no cron mora em `49`.

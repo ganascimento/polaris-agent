@@ -1,13 +1,22 @@
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Literal
 
 from loguru import logger
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import ExpenseKind
+from polaris.classification.taxonomy import coerce_category
+from polaris.db.enums import ExpenseKind, SubscriptionSubcategory
 from polaris.expenses._embeddings import Embedder, HashingEmbedder
 from polaris.expenses.domain.bank_transaction import BankTransaction
+from polaris.expenses.domain.exceptions import (
+    AmbiguousEntryError,
+    EntryNotFoundError,
+    InvalidTemplateError,
+    TemplateAlreadyDisabledError,
+    TemplateNotFoundError,
+)
 from polaris.expenses.domain.fixed_expense_entry import FixedExpenseEntry
 from polaris.expenses.domain.fixed_expense_template import FixedExpenseTemplate
 from polaris.expenses.domain.services.delta_sync_planner import (
@@ -325,6 +334,384 @@ class ExpensesService:
             result.skipped_inactive,
         )
         return result
+
+    def list_entries(
+        self,
+        reference_month: str,
+        *,
+        paid: bool | None = None,
+        category: str | None = None,
+    ) -> list[FixedExpenseEntry]:
+        repo = FixedExpenseEntryRepository(self._session)
+        return repo.list_by_month(reference_month, paid=paid, category=category)
+
+    def _resolve_open_entry(
+        self,
+        *,
+        entry_id: str | None,
+        description: str | None,
+        reference_month: str,
+    ) -> FixedExpenseEntry:
+        entry_repo = FixedExpenseEntryRepository(self._session)
+        if entry_id is not None:
+            entry = entry_repo.find_by_id(entry_id)
+            if entry is None:
+                raise EntryNotFoundError(f"entry {entry_id!r} not found")
+            return entry
+        assert description is not None
+        candidates = entry_repo.find_open_by_description(description, reference_month)
+        if not candidates:
+            raise EntryNotFoundError(f"no open entry matching {description!r} in {reference_month}")
+        if len(candidates) > 1:
+            raise AmbiguousEntryError(candidates)
+        return candidates[0]
+
+    def mark_paid(
+        self,
+        *,
+        entry_id: str | None = None,
+        description: str | None = None,
+        reference_month: str | None = None,
+        now: datetime,
+    ) -> FixedExpenseEntry:
+        ref = reference_month or now.strftime("%Y-%m")
+        entry = self._resolve_open_entry(
+            entry_id=entry_id, description=description, reference_month=ref
+        )
+        entry.mark_paid(now)
+        entry_repo = FixedExpenseEntryRepository(self._session)
+        return entry_repo.save(entry)
+
+    def update_entry_value(
+        self,
+        *,
+        entry_id: str | None = None,
+        description: str | None = None,
+        reference_month: str | None = None,
+        new_value: Decimal,
+        now: datetime,
+    ) -> tuple[FixedExpenseEntry, Decimal]:
+        ref = reference_month or now.strftime("%Y-%m")
+        entry = self._resolve_open_entry(
+            entry_id=entry_id, description=description, reference_month=ref
+        )
+        old = entry.value
+        entry_repo = FixedExpenseEntryRepository(self._session)
+        entry_repo.update_value(entry.id, new_value)
+        entry.value = new_value
+        return entry, old
+
+    def add_template(
+        self,
+        *,
+        description: str,
+        default_value: Decimal,
+        due_day: int,
+        category: str,
+        kind: ExpenseKind = ExpenseKind.recurring,
+        subscription_subcategory: SubscriptionSubcategory | None = None,
+        commitment_id: str | None = None,
+        now: datetime,
+    ) -> FixedExpenseTemplate:
+        existing = self._repo.find_by_description(description)
+        if existing is not None:
+            raise InvalidTemplateError(
+                f"template already exists with description {existing.description!r}"
+            )
+        coerce_category(category)
+        template = FixedExpenseTemplate(
+            id=None,
+            description=description,
+            category=category,
+            due_day=due_day,
+            default_value=default_value,
+            kind=kind,
+            subscription_subcategory=subscription_subcategory,
+            commitment_id=commitment_id,
+            active=True,
+            created_at=None,
+            disabled_at=None,
+            ingestion_id=None,
+        )
+        return self._repo.upsert(template)
+
+    def _resolve_template(
+        self,
+        *,
+        template_id: str | None,
+        description: str | None,
+        active_only: bool = False,
+    ) -> FixedExpenseTemplate:
+        if template_id is not None:
+            template = self._repo.find_by_id(template_id)
+            if template is None:
+                raise TemplateNotFoundError(f"template {template_id!r} not found")
+            return template
+        assert description is not None
+        if active_only:
+            template = self._repo.find_active_by_description(description)
+        else:
+            template = self._repo.find_by_description(description)
+        if template is None:
+            raise TemplateNotFoundError(f"no template matching {description!r}")
+        return template
+
+    def resolve_template(
+        self,
+        *,
+        template_id: str | None = None,
+        description: str | None = None,
+    ) -> FixedExpenseTemplate:
+        return self._resolve_template(template_id=template_id, description=description)
+
+    def update_template(
+        self,
+        *,
+        template_id: str | None = None,
+        description: str | None = None,
+        new_default_value: Decimal | None = None,
+        new_due_day: int | None = None,
+        new_category: str | None = None,
+    ) -> tuple[FixedExpenseTemplate, dict]:
+        template = self._resolve_template(template_id=template_id, description=description)
+        old: dict = {}
+        new: dict = {}
+        if new_default_value is not None and new_default_value != template.default_value:
+            old["default_value"] = template.default_value
+            new["default_value"] = new_default_value
+        if new_due_day is not None and new_due_day != template.due_day:
+            old["due_day"] = template.due_day
+            new["due_day"] = new_due_day
+        if new_category is not None and new_category != template.category:
+            coerce_category(new_category)
+            old["category"] = template.category
+            new["category"] = new_category
+        updated = self._repo.update_fields(
+            template.id,
+            default_value=new_default_value,
+            due_day=new_due_day,
+            category=new_category,
+        )
+        return updated, {"old": old, "new": new}
+
+    def disable_template(
+        self,
+        *,
+        template_id: str | None = None,
+        description: str | None = None,
+        confirmed: bool,
+        now: datetime,
+    ) -> FixedExpenseTemplate:
+        if not confirmed:
+            raise PermissionError("disable_template requires confirmation")
+        template = self._resolve_template(template_id=template_id, description=description)
+        if not template.active:
+            raise TemplateAlreadyDisabledError(template.description)
+        return self._repo.disable(template.id, now=now)
+
+    def add_one_shot_entry(
+        self,
+        *,
+        description: str,
+        value: Decimal,
+        due_date: date,
+        category: str,
+    ) -> FixedExpenseEntry:
+        coerce_category(category)
+        reference_month = due_date.strftime("%Y-%m")
+        entry = FixedExpenseEntry(
+            id=None,
+            template_id=None,
+            reference_month=reference_month,
+            description=description,
+            category=category,
+            due_date=due_date,
+            value=value,
+            paid=False,
+            paid_at=None,
+        )
+        entry_repo = FixedExpenseEntryRepository(self._session)
+        return entry_repo.save(entry)
+
+    def list_templates(self, *, include_inactive: bool = False) -> list[FixedExpenseTemplate]:
+        if include_inactive:
+            return self._repo.list_all()
+        return self._repo.list_active()
+
+    def get_template_history(
+        self,
+        *,
+        template_id: str | None = None,
+        description: str | None = None,
+        months_back: int = 12,
+    ) -> tuple[FixedExpenseTemplate, list[FixedExpenseEntry]]:
+        template = self._resolve_template(template_id=template_id, description=description)
+        entry_repo = FixedExpenseEntryRepository(self._session)
+        entries = entry_repo.find_by_template_recent(template.id, months_back=months_back)
+        return template, entries
+
+    @staticmethod
+    def _month_range(reference_month: str) -> tuple[date, date]:
+        import calendar as _cal
+
+        from polaris.expenses._dates import parse_year_month
+
+        year, month = parse_year_month(reference_month)
+        last_day = _cal.monthrange(year, month)[1]
+        return date(year, month, 1), date(year, month, last_day)
+
+    def find_transactions(
+        self,
+        *,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        category: str | None = None,
+        min_value: Decimal | None = None,
+        max_value: Decimal | None = None,
+        limit: int = 50,
+        offset: int = 0,
+        now: datetime,
+    ) -> tuple[list[BankTransaction], int, date, date]:
+        if date_from is None and date_to is None:
+            df, dt = self._month_range(now.strftime("%Y-%m"))
+        elif date_from is not None and date_to is None:
+            df = date_from
+            dt = date_from
+        elif date_from is None and date_to is not None:
+            df = date_to
+            dt = date_to
+        else:
+            df, dt = date_from, date_to
+        tx_repo = BankTransactionRepository(self._session)
+        rows, total = tx_repo.query(
+            date_from=df,
+            date_to=dt,
+            category=category,
+            min_value=min_value,
+            max_value=max_value,
+            limit=limit,
+            offset=offset,
+        )
+        return rows, total, df, dt
+
+    def aggregate_spend_by_category(
+        self,
+        *,
+        reference_month: str | None = None,
+        months_back: int | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        now: datetime,
+    ) -> tuple[dict[str, Decimal], date, date]:
+        if reference_month is not None:
+            df, dt = self._month_range(reference_month)
+        elif months_back is not None:
+            today = now.date()
+            year = today.year
+            month = today.month
+            for _ in range(months_back - 1):
+                month -= 1
+                if month <= 0:
+                    month += 12
+                    year -= 1
+            df = date(year, month, 1)
+            dt = today
+        elif date_from is not None and date_to is not None:
+            df, dt = date_from, date_to
+        else:
+            df, dt = self._month_range(now.strftime("%Y-%m"))
+        tx_repo = BankTransactionRepository(self._session)
+        agg = tx_repo.aggregate_by_category(date_from=df, date_to=dt)
+        return agg, df, dt
+
+    def correct_category(
+        self,
+        *,
+        source_type: Literal["bank_transaction", "credit_card_invoice_line", "fixed_expense_entry"],
+        record_id: str,
+        new_category: str,
+        propagate_to_template: bool = True,
+        now: datetime,
+    ) -> dict:
+        from polaris.cards.repository import (
+            CreditCardInvoiceLineRepository,
+            CreditCardPurchaseRepository,
+        )
+        from polaris.classification import normalize_description
+        from polaris.classification.repository import (
+            TransactionCategoryCacheRepository,
+        )
+
+        category_enum = coerce_category(new_category)
+        extra: dict = {}
+        propagated_count = 0
+
+        if source_type == "bank_transaction":
+            tx_repo = BankTransactionRepository(self._session)
+            tx = tx_repo.find_by_id(record_id)
+            if tx is None:
+                raise EntryNotFoundError(f"bank_transaction {record_id!r} not found")
+            old = tx.category
+            tx_repo.update_category(record_id, new_category)
+            desc = tx.description
+            updated_table = "bank_transaction"
+            extra["transaction_id"] = record_id
+        elif source_type == "credit_card_invoice_line":
+            line_repo = CreditCardInvoiceLineRepository(self._session)
+            purchase_repo = CreditCardPurchaseRepository(self._session)
+            line = line_repo.find_by_id(record_id)
+            if line is None:
+                raise EntryNotFoundError(f"credit_card_invoice_line {record_id!r} not found")
+            purchase = purchase_repo.find_by_id(line.purchase_id)
+            if purchase is None:
+                raise EntryNotFoundError(f"credit_card_purchase {line.purchase_id!r} not found")
+            old = purchase.category
+            purchase_repo.update_category(line.purchase_id, new_category)
+            desc = purchase.description
+            updated_table = "credit_card_purchase"
+            extra["line_id"] = record_id
+            extra["purchase_id"] = line.purchase_id
+        elif source_type == "fixed_expense_entry":
+            entry_repo = FixedExpenseEntryRepository(self._session)
+            entry = entry_repo.find_by_id(record_id)
+            if entry is None:
+                raise EntryNotFoundError(f"fixed_expense_entry {record_id!r} not found")
+            old = entry.category
+            entry_repo.update_category(record_id, new_category)
+            desc = entry.description
+            updated_table = "fixed_expense_entry"
+            extra["entry_id"] = record_id
+            if propagate_to_template and entry.template_id:
+                self._repo.update_fields(entry.template_id, category=new_category)
+                current_month = now.strftime("%Y-%m")
+                propagated_count = entry_repo.update_category_for_entries_from(
+                    entry.template_id,
+                    from_month=current_month,
+                    new_category=new_category,
+                )
+                extra["template_id"] = entry.template_id
+                extra["propagated"] = True
+                extra["entries_updated"] = propagated_count
+            else:
+                extra["propagated"] = False
+                if propagate_to_template and entry.template_id is None:
+                    logger.warning(
+                        "correct_category: entry {} has no template, propagation skipped",
+                        record_id,
+                    )
+        else:
+            raise ValueError(f"unknown source_type: {source_type!r}")
+
+        cache_repo = TransactionCategoryCacheRepository(self._session)
+        cache_repo.upsert_user_correction(normalize_description(desc), category_enum, now=now)
+
+        return {
+            "old_category": old,
+            "new_category": new_category,
+            "updated": updated_table,
+            "cache_updated": True,
+            **extra,
+        }
 
     @staticmethod
     def _persist_transaction(

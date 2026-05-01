@@ -1,6 +1,7 @@
 from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import asc, desc, func, select, text, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
@@ -26,6 +27,13 @@ class FixedExpenseTemplateRepository:
         rows = self._session.scalars(
             select(FixedExpenseTemplateModel).where(FixedExpenseTemplateModel.active.is_(True))
         ).all()
+        return [FixedExpenseTemplateMapper.to_entity(r) for r in rows]
+
+    def list_with_commitments(self, *, active_only: bool = True) -> list[FixedExpenseTemplate]:
+        conditions = [FixedExpenseTemplateModel.commitment_id.is_not(None)]
+        if active_only:
+            conditions.append(FixedExpenseTemplateModel.active.is_(True))
+        rows = self._session.scalars(select(FixedExpenseTemplateModel).where(*conditions)).all()
         return [FixedExpenseTemplateMapper.to_entity(r) for r in rows]
 
     def list_all(self) -> list[FixedExpenseTemplate]:
@@ -55,6 +63,54 @@ class FixedExpenseTemplateRepository:
             )
         )
         return FixedExpenseTemplateMapper.to_entity(row) if row else None
+
+    def find_active_by_description(self, description: str) -> FixedExpenseTemplate | None:
+        row = self._session.scalar(
+            select(FixedExpenseTemplateModel).where(
+                func.lower(FixedExpenseTemplateModel.description) == description.lower(),
+                FixedExpenseTemplateModel.active.is_(True),
+            )
+        )
+        return FixedExpenseTemplateMapper.to_entity(row) if row else None
+
+    def update_fields(
+        self,
+        template_id: str,
+        *,
+        default_value: Decimal | None = None,
+        due_day: int | None = None,
+        category: str | None = None,
+    ) -> FixedExpenseTemplate:
+        values: dict = {}
+        if default_value is not None:
+            values["default_value"] = default_value
+        if due_day is not None:
+            values["due_day"] = due_day
+        if category is not None:
+            values["category"] = category
+        if values:
+            self._session.execute(
+                update(FixedExpenseTemplateModel)
+                .where(FixedExpenseTemplateModel.id == template_id)
+                .values(**values)
+            )
+            self._session.flush()
+        row = self._session.get(FixedExpenseTemplateModel, template_id)
+        if row is None:
+            raise LookupError(f"template not found: {template_id}")
+        return FixedExpenseTemplateMapper.to_entity(row)
+
+    def disable(self, template_id: str, *, now: datetime) -> FixedExpenseTemplate:
+        self._session.execute(
+            update(FixedExpenseTemplateModel)
+            .where(FixedExpenseTemplateModel.id == template_id)
+            .values(active=False, disabled_at=now)
+        )
+        self._session.flush()
+        row = self._session.get(FixedExpenseTemplateModel, template_id)
+        if row is None:
+            raise LookupError(f"template not found: {template_id}")
+        return FixedExpenseTemplateMapper.to_entity(row)
 
     def upsert(self, template: FixedExpenseTemplate) -> FixedExpenseTemplate:
         """Idempotent persist by `lower(description)`.
@@ -174,6 +230,149 @@ class BankTransactionRepository:
         self._session.flush()
         return BankTransactionMapper.to_entity(existing)
 
+    def find_by_id(self, transaction_id: str) -> BankTransaction | None:
+        row = self._session.get(BankTransactionModel, transaction_id)
+        return BankTransactionMapper.to_entity(row) if row else None
+
+    def query(
+        self,
+        *,
+        date_from: date,
+        date_to: date,
+        category: str | None = None,
+        min_value: Decimal | None = None,
+        max_value: Decimal | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[BankTransaction], int]:
+        from datetime import datetime as _dt
+        from datetime import time as _time
+
+        start = _dt.combine(date_from, _time.min)
+        end = _dt.combine(date_to, _time.max)
+
+        conditions = [
+            BankTransactionModel.occurred_at >= start,
+            BankTransactionModel.occurred_at <= end,
+        ]
+        if category is not None:
+            conditions.append(BankTransactionModel.category == category)
+        if min_value is not None:
+            conditions.append(func.abs(BankTransactionModel.value) >= min_value)
+        if max_value is not None:
+            conditions.append(func.abs(BankTransactionModel.value) <= max_value)
+
+        total = (
+            self._session.scalar(
+                select(func.count()).select_from(BankTransactionModel).where(*conditions)
+            )
+            or 0
+        )
+
+        rows = self._session.scalars(
+            select(BankTransactionModel)
+            .where(*conditions)
+            .order_by(desc(BankTransactionModel.occurred_at), asc(BankTransactionModel.id))
+            .limit(limit)
+            .offset(offset)
+        ).all()
+        return [BankTransactionMapper.to_entity(r) for r in rows], int(total)
+
+    def aggregate_by_category(self, *, date_from: date, date_to: date) -> dict[str, Decimal]:
+        from datetime import datetime as _dt
+        from datetime import time as _time
+
+        start = _dt.combine(date_from, _time.min)
+        end = _dt.combine(date_to, _time.max)
+
+        rows = self._session.execute(
+            select(
+                BankTransactionModel.category,
+                func.sum(func.abs(BankTransactionModel.value)),
+            )
+            .where(
+                BankTransactionModel.occurred_at >= start,
+                BankTransactionModel.occurred_at <= end,
+                BankTransactionModel.value < 0,
+            )
+            .group_by(BankTransactionModel.category)
+        ).all()
+        return {category: Decimal(total) for category, total in rows if total is not None}
+
+    def update_category(self, transaction_id: str, new_category: str) -> None:
+        self._session.execute(
+            update(BankTransactionModel)
+            .where(BankTransactionModel.id == transaction_id)
+            .values(category=new_category)
+        )
+        self._session.flush()
+
+    def total_balance_until(self, date_until: date) -> Decimal:
+        from datetime import datetime as _dt
+        from datetime import time as _time
+
+        end = _dt.combine(date_until, _time.max)
+        total = self._session.scalar(
+            select(func.sum(BankTransactionModel.value)).where(
+                BankTransactionModel.occurred_at <= end
+            )
+        )
+        return Decimal(total) if total is not None else Decimal("0")
+
+    def aggregate_outflows_by_month_and_category(
+        self, reference_months: list[str]
+    ) -> dict[str, dict[str, Decimal]]:
+        if not reference_months:
+            return {}
+        from datetime import datetime as _dt
+        from datetime import time as _time
+
+        from polaris.forecasts._helpers import first_day_of_month, last_day_of_month
+
+        out: dict[str, dict[str, Decimal]] = {}
+        for ref in reference_months:
+            df = first_day_of_month(ref)
+            dt = last_day_of_month(ref)
+            start = _dt.combine(df, _time.min)
+            end = _dt.combine(dt, _time.max)
+            rows = self._session.execute(
+                select(
+                    BankTransactionModel.category,
+                    func.sum(func.abs(BankTransactionModel.value)),
+                )
+                .where(
+                    BankTransactionModel.occurred_at >= start,
+                    BankTransactionModel.occurred_at <= end,
+                    BankTransactionModel.value < 0,
+                )
+                .group_by(BankTransactionModel.category)
+            ).all()
+            out[ref] = {category: Decimal(total) for category, total in rows if total is not None}
+        return out
+
+    def outflows_after_day_in_month(self, reference_month: str, *, day: int = 20) -> Decimal:
+        from datetime import datetime as _dt
+        from datetime import time as _time
+
+        from sqlalchemy import Integer
+
+        from polaris.forecasts._helpers import first_day_of_month, last_day_of_month
+
+        df = first_day_of_month(reference_month)
+        dt = last_day_of_month(reference_month)
+        start = _dt.combine(df, _time.min)
+        end = _dt.combine(dt, _time.max)
+
+        total = self._session.scalar(
+            select(func.sum(func.abs(BankTransactionModel.value))).where(
+                BankTransactionModel.occurred_at >= start,
+                BankTransactionModel.occurred_at <= end,
+                BankTransactionModel.value < 0,
+                func.cast(func.strftime("%d", BankTransactionModel.occurred_at), Integer) > day,
+            )
+        )
+        return Decimal(total) if total is not None else Decimal("0")
+
 
 class FixedExpenseEntryRepository:
     def __init__(self, session: Session) -> None:
@@ -218,6 +417,115 @@ class FixedExpenseEntryRepository:
             )
         ).all()
         return [FixedExpenseEntryMapper.to_entity(r) for r in rows]
+
+    def find_unpaid_in_month(
+        self,
+        reference_month: str,
+        *,
+        due_from: date | None = None,
+        due_to: date | None = None,
+    ) -> list[FixedExpenseEntry]:
+        conditions = [
+            FixedExpenseEntryModel.reference_month == reference_month,
+            FixedExpenseEntryModel.paid.is_(False),
+        ]
+        if due_from is not None:
+            conditions.append(FixedExpenseEntryModel.due_date >= due_from)
+        if due_to is not None:
+            conditions.append(FixedExpenseEntryModel.due_date <= due_to)
+        rows = self._session.scalars(
+            select(FixedExpenseEntryModel)
+            .where(*conditions)
+            .order_by(asc(FixedExpenseEntryModel.due_date), asc(FixedExpenseEntryModel.id))
+        ).all()
+        return [FixedExpenseEntryMapper.to_entity(r) for r in rows]
+
+    def list_by_month(
+        self,
+        reference_month: str,
+        *,
+        paid: bool | None = None,
+        category: str | None = None,
+    ) -> list[FixedExpenseEntry]:
+        conditions = [FixedExpenseEntryModel.reference_month == reference_month]
+        if paid is not None:
+            conditions.append(FixedExpenseEntryModel.paid.is_(paid))
+        if category is not None:
+            conditions.append(FixedExpenseEntryModel.category == category)
+        rows = self._session.scalars(
+            select(FixedExpenseEntryModel)
+            .where(*conditions)
+            .order_by(asc(FixedExpenseEntryModel.due_date), asc(FixedExpenseEntryModel.id))
+        ).all()
+        return [FixedExpenseEntryMapper.to_entity(r) for r in rows]
+
+    def find_open_by_description(
+        self, description: str, reference_month: str
+    ) -> list[FixedExpenseEntry]:
+        needle = f"%{description.lower()}%"
+        rows = self._session.scalars(
+            select(FixedExpenseEntryModel)
+            .where(
+                FixedExpenseEntryModel.reference_month == reference_month,
+                FixedExpenseEntryModel.paid.is_(False),
+                func.lower(FixedExpenseEntryModel.description).like(needle),
+            )
+            .order_by(asc(FixedExpenseEntryModel.due_date), asc(FixedExpenseEntryModel.id))
+        ).all()
+        return [FixedExpenseEntryMapper.to_entity(r) for r in rows]
+
+    def find_by_template_recent(
+        self, template_id: str, *, months_back: int
+    ) -> list[FixedExpenseEntry]:
+        rows = self._session.scalars(
+            select(FixedExpenseEntryModel)
+            .where(FixedExpenseEntryModel.template_id == template_id)
+            .order_by(desc(FixedExpenseEntryModel.reference_month))
+            .limit(months_back)
+        ).all()
+        return [FixedExpenseEntryMapper.to_entity(r) for r in rows]
+
+    def update_value(self, entry_id: str, value: Decimal) -> None:
+        self._session.execute(
+            update(FixedExpenseEntryModel)
+            .where(FixedExpenseEntryModel.id == entry_id)
+            .values(value=value)
+        )
+        self._session.flush()
+
+    def mark_paid(self, entry_id: str, *, paid_at: datetime) -> None:
+        self._session.execute(
+            update(FixedExpenseEntryModel)
+            .where(FixedExpenseEntryModel.id == entry_id)
+            .values(paid=True, paid_at=paid_at)
+        )
+        self._session.flush()
+
+    def update_category(self, entry_id: str, new_category: str) -> None:
+        self._session.execute(
+            update(FixedExpenseEntryModel)
+            .where(FixedExpenseEntryModel.id == entry_id)
+            .values(category=new_category)
+        )
+        self._session.flush()
+
+    def update_category_for_entries_from(
+        self,
+        template_id: str,
+        *,
+        from_month: str,
+        new_category: str,
+    ) -> int:
+        result = self._session.execute(
+            update(FixedExpenseEntryModel)
+            .where(
+                FixedExpenseEntryModel.template_id == template_id,
+                FixedExpenseEntryModel.reference_month >= from_month,
+            )
+            .values(category=new_category)
+        )
+        self._session.flush()
+        return int(result.rowcount or 0)
 
     def upsert_or_skip(self, entry: FixedExpenseEntry) -> tuple[FixedExpenseEntry, bool]:
         """Insert-or-skip by `(template_id, reference_month)` (partial UNIQUE).

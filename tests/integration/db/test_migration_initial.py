@@ -24,6 +24,7 @@ EXPECTED_TABLES = frozenset(
         "ingestion_log",
         "llm_config",
         "llm_usage",
+        "locale_config",
         "long_term_commitment",
         "market_rate",
         "transaction_category_cache",

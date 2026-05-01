@@ -12,10 +12,15 @@ Polaris is a single-user, self-hosted personal finance assistant operated entire
 Read these files before any other action:
 - `CLAUDE.md` — stack, structure, conventions (if exists; flag if missing)
 - `.specs/state.md` — current progress across all features
-- `.specs/notes.md` — edge cases and tech debt from prior features (consult to avoid known traps)
 
-Cross-reference, when relevant to the feature:
-- `.specs/prd.md`, `.specs/schema.md`, `.specs/tools.md`, `.specs/use_cases.md`
+For `.specs/notes.md` (cross-feature memory) — **do NOT read in full**. It accumulates over time. Use targeted reads:
+- Read **only these sections** by name: `## Padrões reutilizáveis (consolidados)`, `## Edge Cases Conhecidos`, `## Calibração em Uso`, `## Dívida Técnica`. Skip `## Decisões de Implementação (cross-feature)` unless this feature touches infra (`db/`, `cli/`, migrations, tools registry, schemas).
+- If the feature explicitly references prior features (e.g., "depends on feature 23"), `grep -n "Feature 23\|feature 23" .specs/notes.md` to pull just those entries.
+- Never read `notes.md` with no offset/limit if it's >200 lines.
+
+Cross-reference, when relevant to the feature, with **targeted reads** (offset/limit + grep), not full file reads:
+- `.specs/prd.md` — **never read in full** (~1551 lines). Use `.specs/prd-toc.md` to look up the line range for each `§X.Y` cited in the feature's `spec.md` ("Referência nos Specs"), then `Read prd.md offset=START limit=DELTA` for that range. If the TOC range disagrees with reality (rare, only after a PRD edit), regenerate the TOC per its instructions.
+- `.specs/schema.md`, `.specs/tools.md`, `.specs/use_cases.md` — small; read in full or with offset/limit per the spec's references.
 
 ## Step 2 — Confirm which feature to execute
 
@@ -123,11 +128,17 @@ Review the tests and reply: approved / revise [what to change]
 Execute the implementation plan from `tasks.md` exactly as written:
 
 1. **Respect the parallelization plan**: independent groups dispatched as parallel subagents via the `Agent` tool in a single message; dependent groups run sequentially.
-2. **Each subagent prompt must include:**
+2. **Pick the model per group (cost discipline):**
+   - Default to `model: "sonnet"` for implementation groups in Phase 2 — they execute a written plan, no architectural judgment needed.
+   - Use `model: "haiku"` for trivial groups: single-file CRUD, mechanical refactors, mapper/repository boilerplate, JSON catalog edits, migration data inserts.
+   - Reserve `model: "opus"` (omit `model` to inherit) for groups that genuinely require design judgment: novel domain logic, non-trivial algorithm, debate/judge wiring, anything where the plan in `tasks.md` is itself underspecified.
+   - Phase 1 (tests) typically inherits parent model — tests encode contracts and benefit from stronger reasoning.
+3. **Each subagent prompt must include:**
    - Which files to read before starting (always include `CLAUDE.md` if exists, and the feature's `spec.md`)
    - Which files to create or modify
    - The exact scope — no extrapolation to other features
-   - Relevant prd.md / schema.md / tools.md sections by anchor
+   - Relevant prd.md / schema.md / tools.md sections by anchor — give the subagent the **line range** from `.specs/prd-toc.md` so it doesn't read the PRD in full
+   - Explicit instruction: "do not read `.specs/notes.md` in full; read only sections listed in the prompt"
 3. **Mandatory Polaris conventions:**
    - Code in English (variables, functions, modules); user-facing text in pt-BR / en-US via i18n layer
    - Pydantic v2 models for all structured I/O (LLM responses, tool args/returns, parser output)
@@ -162,12 +173,19 @@ Once all acceptance criteria are confirmed satisfied:
 
 1. Update `.specs/state.md`: change the feature status to `concluida`.
 2. If any implementation decision was made that deviates from spec, note it in the feature's `spec.md` under a new "Decisões de Implementação" section.
-3. Update `.specs/notes.md` if any of the following were discovered during implementation:
-   - Edge cases that the current feature does NOT handle but a future feature should (add to "Edge Cases Conhecidos")
-   - Design decisions about rounding, ordering, or ambiguous spec interpretation (add to "Decisões de Implementação")
-   - Technical debt or workarounds to revisit (add to "Dívida Técnica")
-   - Calibration parameters that need tuning in real use (alert thresholds, ponderação weights, embedding similarity cutoffs, TTLs) — add to "Calibração em Uso"
-   - If a previous note was resolved by this feature, mark it as resolved (or remove)
+3. Update `.specs/notes.md` **only when the discovery changes the decision of a future, pending feature**. Do not log diary-style implementation details (those live in code + git blame). Bar to clear before writing:
+   - Will a future feature read this and act differently? If no → don't write.
+   - Is the same info derivable from the code, schema, or git log? If yes → don't write.
+   - Does an existing entry already cover the pattern (e.g., `owns_session`, "schema permissivo no LLM")? If yes → don't duplicate; extend if needed.
+
+   When the bar is met, append to the right section (terse, 1-3 lines, no prose paragraphs):
+   - `## Edge Cases Conhecidos` — case the current feature does NOT handle but a future one will need to.
+   - `## Calibração em Uso` — thresholds/TTLs/weights chosen as informed guesses; revisit in real use.
+   - `## Dívida Técnica` — workaround with a known better path, gated on a future feature or external trigger.
+   - `## Decisões de Implementação (cross-feature)` — ordering/rounding/spec ambiguity that cuts across multiple slices.
+   - `## Padrões reutilizáveis (consolidados)` — only edit (not append) if a new feature confirms an emerging pattern; consolidate references.
+
+   If a prior note was resolved by this feature, **delete it** (don't mark as resolved — git history is the audit trail).
 
 ## Step 9 — Final report
 
