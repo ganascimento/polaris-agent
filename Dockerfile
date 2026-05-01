@@ -37,6 +37,8 @@ COPY migrations ./migrations
 
 ENV PYTHONUNBUFFERED=1
 ENV DATA_DIR=/data
+# faster-whisper model cache lives on the persistent volume so it isn't re-downloaded per container.
+ENV STT_MODEL_DIR=/data/whisper_models
 
 VOLUME ["/data"]
 

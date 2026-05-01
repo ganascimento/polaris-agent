@@ -78,6 +78,8 @@
 
 - **Snapshot de preços de LLM (abril/2026).** Tabela em `llm_pricing` é code-only; atualizar = PR + restart (PRD §7.5.9). Valores são placeholders calibrados pelas tabelas públicas — revisar quando provider mudar pricing.
 
+- **Audio confidence threshold (feature 44).** `AUDIO_CONFIDENCE_THRESHOLD=0.6` é chute inicial baseado em `exp(avg_logprob)` agregado por duração. Abaixo disso o handler pede confirmação eco do transcript. Calibrar com uso real — se o usuário reclamar de "muito perguntando" baixar pra 0.4; se transcrições ruins escaparem, subir pra 0.7.
+
 ---
 
 ## Decisões de Implementação (cross-feature)
@@ -110,7 +112,7 @@
 
 ## Dívida Técnica
 
-- **Heavy deps no dev local (faster-whisper, pdftotext, langchain).** `pip install -e .[dev]` foi feito com `--no-deps` + libs leves manuais porque `pdftotext` exige `libpoppler-cpp-dev` e `faster-whisper` baixa modelos de centenas de MB. Em produção o `Dockerfile` cobre. Quando features 18/20/21/43 forem efetivamente exercitadas em dev: `apt install libpoppler-cpp-dev`.
+- **Heavy deps no dev local (faster-whisper, pdftotext, langchain).** `pip install -e .[dev]` foi feito com `--no-deps` + libs leves manuais porque `pdftotext` exige `libpoppler-cpp-dev` e `faster-whisper` baixa modelos de centenas de MB. Em produção o `Dockerfile` cobre (volume em `${DATA_DIR}/whisper_models` via `STT_MODEL_DIR`). Em dev local sem `faster-whisper` instalado: `_get_model()` levanta `ModuleNotFoundError`, handler de voz captura como `AudioTranscriptionError` e responde `bot.audio_transcription_failed`. Pra exercitar voz em dev: `apt install libpoppler-cpp-dev` + `pip install faster-whisper` (1º run baixa modelo `small` ~500MB pro `STT_MODEL_DIR`).
 
 - **API key em texto puro em `llm_config`.** Cripto at-rest fora de escopo do MVP (PRD §7.5.8). Revisitar pós-MVP.
 

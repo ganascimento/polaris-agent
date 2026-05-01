@@ -96,6 +96,34 @@ async def run_orchestrator(
                     active_state is not None
                     and active_state.state == ConversationState.awaiting_confirmation
                     and active_state.state_payload
+                    and active_state.state_payload.get("kind") == "audio_confirmation"
+                ):
+                    audio_payload = active_state.state_payload or {}
+                    audio_outcome = _interpret_audio_confirmation(message)
+                    if audio_outcome == "yes":
+                        message = audio_payload.get("transcript", "") or message
+                        service.reset_to_idle(telegram_user_id, now=effective_now)
+                        active_state = None
+                    elif audio_outcome == "no":
+                        service.reset_to_idle(telegram_user_id, now=effective_now)
+                        response = t("bot.audio_canceled", locale=locale)
+                        service.append_exchange(
+                            telegram_user_id, user=message, bot=response, now=effective_now
+                        )
+                        session.commit()
+                        return response
+                    else:
+                        response = t("bot.confirm_yes_or_no", locale=locale)
+                        service.append_exchange(
+                            telegram_user_id, user=message, bot=response, now=effective_now
+                        )
+                        session.commit()
+                        return response
+
+                if (
+                    active_state is not None
+                    and active_state.state == ConversationState.awaiting_confirmation
+                    and active_state.state_payload
                     and active_state.state_payload.get("kind") == "tool_confirmation"
                 ):
                     response = await _resume_confirmation(
@@ -314,6 +342,15 @@ def _coerce_data(value: Any) -> dict:
     if isinstance(value, dict):
         return value
     return {"value": value}
+
+
+def _interpret_audio_confirmation(message: str) -> str:
+    normalized = (message or "").strip().lower()
+    if normalized in _AFFIRMATIVE:
+        return "yes"
+    if normalized in _NEGATIVE:
+        return "no"
+    return "ambiguous"
 
 
 async def _resume_confirmation(

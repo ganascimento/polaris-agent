@@ -90,11 +90,11 @@ def test_register_handlers_adds_document_callback_and_text_handlers(monkeypatch)
 
     assert list(application.handlers.keys()) == [0]
     group = application.handlers[0]
-    assert len(group) == 3
+    assert len(group) == 4
     assert isinstance(group[0], MessageHandler)
     assert isinstance(group[1], CallbackQueryHandler)
     assert isinstance(group[2], MessageHandler)
-    # Legacy text handler still in the chain (filter changed, but instance type preserved).
+    assert isinstance(group[3], MessageHandler)
     assert filters is not None  # keep import alive
 
 

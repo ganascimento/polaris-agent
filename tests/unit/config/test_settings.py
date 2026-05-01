@@ -13,6 +13,7 @@ _ALL_ENVS = (
     "LLM_PROVIDER",
     "LLM_MONTHLY_BUDGET_USD",
     "STT_MODEL_SIZE",
+    "STT_MODEL_DIR",
     "DATA_DIR",
     "TIMEZONE",
     "LOCALE",
@@ -142,6 +143,17 @@ def test_stt_model_size_invalid_raises(monkeypatch):
     monkeypatch.setenv("STT_MODEL_SIZE", "huge")
     with pytest.raises(ValidationError):
         Settings()
+
+
+def test_stt_model_dir_default(monkeypatch):
+    set_minimum_required(monkeypatch)
+    assert Settings().stt_model_dir == Path("/data/whisper_models")
+
+
+def test_stt_model_dir_from_env(monkeypatch):
+    set_minimum_required(monkeypatch)
+    monkeypatch.setenv("STT_MODEL_DIR", "/tmp/whisper")
+    assert Settings().stt_model_dir == Path("/tmp/whisper")
 
 
 def test_log_level_default_info(monkeypatch):

@@ -90,8 +90,8 @@
 
 | #   | Feature                    | Status   | Depende    | Use cases | Notes                                                                      |
 | --- | -------------------------- | -------- | ---------- | --------- | -------------------------------------------------------------------------- |
-| 43  | faster_whisper_integration | pendente | 00         | §5        | Download do modelo (`STT_MODEL_SIZE`, default `small`) + transcrição local |
-| 44  | telegram_voice_handler     | pendente | 07, 33, 43 | §5        | Recebe `voice`/`audio` → STT → injeta como mensagem texto no orquestrador  |
+| 43  | faster_whisper_integration | concluida | 00         | §5        | Download do modelo (`STT_MODEL_SIZE`, default `small`) + transcrição local |
+| 44  | telegram_voice_handler     | concluida | 07, 33, 43 | §5        | Recebe `voice`/`audio` → STT → injeta como mensagem texto no orquestrador  |
 
 ---
 

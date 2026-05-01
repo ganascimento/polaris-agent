@@ -52,7 +52,7 @@ def _set_loaded(
     loaded_at: datetime | None = None,
 ) -> None:
     gate._spend = spend
-    gate._month = month or date.today().replace(day=1)
+    gate._month = month or datetime.now(timezone.utc).date().replace(day=1)
     gate._loaded_at = loaded_at or datetime.now(timezone.utc)
 
 

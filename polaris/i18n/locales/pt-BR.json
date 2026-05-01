@@ -1,5 +1,10 @@
 {
   "bot.already_processed": "Essa ação já foi processada.",
+  "bot.audio_canceled": "Tudo bem, descartei o áudio. Pode tentar de novo.",
+  "bot.audio_low_confidence": "Entendi: '{text}'. Confirma? (sim / não)",
+  "bot.audio_too_large": "O arquivo de áudio é muito grande (máx {max_mb} MB).",
+  "bot.audio_too_long": "O áudio é muito longo (máx {max}s). Pode reenviar mais curto?",
+  "bot.audio_transcription_failed": "Não consegui transcrever o áudio. Pode reenviar ou digitar?",
   "bot.budget_exceeded": "Atingi o teto de gasto com LLM esse mês (R$ {spent} de R$ {limit}). Reseta no dia 1.",
   "bot.canceled": "Operação cancelada. Você pode reenviar quando quiser.",
   "bot.card_ambiguous": "Encontrei mais de um cartão com final {last_four}. Qual desses é o seu?",

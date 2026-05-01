@@ -19,6 +19,7 @@ from telegram.ext import (
 from polaris.bot.gateway import authorize_or_log
 from polaris.bot.handlers.callback_handler import handle_callback
 from polaris.bot.handlers.file_handler import handle_document
+from polaris.bot.handlers.voice_handler import handle_voice
 from polaris.conversation.orchestrator import run_orchestrator
 from polaris.db import engine as _engine_module
 from polaris.db.enums import ConversationState
@@ -80,7 +81,14 @@ async def handle_message(update: Update, _context: ContextTypes.DEFAULT_TYPE) ->
 def register_handlers(application: Application) -> None:
     application.add_handler(MessageHandler(filters.Document.ALL, handle_document))
     application.add_handler(CallbackQueryHandler(handle_callback))
+    application.add_handler(MessageHandler(filters.VOICE | filters.AUDIO, handle_voice))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
 
-__all__ = ["handle_callback", "handle_document", "handle_message", "register_handlers"]
+__all__ = [
+    "handle_callback",
+    "handle_document",
+    "handle_message",
+    "handle_voice",
+    "register_handlers",
+]
