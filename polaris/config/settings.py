@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     audio_confidence_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
     audio_max_duration_seconds: int = Field(default=300, ge=1)
     audio_max_size_bytes: int = Field(default=20 * 1024 * 1024, ge=1)
+    alert_formatter_enabled: bool = True
 
     @field_validator("authorized_telegram_ids", mode="before")
     @classmethod

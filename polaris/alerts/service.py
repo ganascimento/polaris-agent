@@ -1,11 +1,15 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
+from loguru import logger
 from sqlalchemy.orm import Session
 
+import polaris.alerts.domain.services.catalog_rules  # noqa: F401  (populates _RULES)
 from polaris.alerts.domain.alert_config import AlertConfig
 from polaris.alerts.domain.catalog import ALERT_CATALOG, get_catalog_entry
 from polaris.alerts.domain.exceptions import UnknownAlertError
+from polaris.alerts.domain.services.rules import _RULES
+from polaris.alerts.domain.services.triggers import AlertTrigger
 from polaris.alerts.mapper import AlertHistoryDTO
 from polaris.alerts.repository import AlertConfigRepository, AlertHistoryRepository
 from polaris.db import engine as _engine_module
@@ -173,3 +177,25 @@ class AlertConfigService:
             return AlertHistoryRepository(self._session).list_recent(alert_id=alert_id, limit=limit)
         with _engine_module.get_session() as session:
             return AlertHistoryRepository(session).list_recent(alert_id=alert_id, limit=limit)
+
+
+class AlertCatalogService:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def evaluate(self, today: date) -> list[AlertTrigger]:
+        configs = {c.alert_id: c for c in AlertConfigRepository(self._session).list_all_known()}
+        triggers: list[AlertTrigger] = []
+        for entry in ALERT_CATALOG:
+            cfg = configs.get(entry.alert_id)
+            if cfg is None or not cfg.enabled:
+                continue
+            rule = _RULES.get(entry.alert_id)
+            if rule is None:
+                logger.warning("alert_rule missing for alert_id={}", entry.alert_id)
+                continue
+            try:
+                triggers.extend(rule.evaluate(self._session, config=cfg, today=today))
+            except Exception:
+                logger.exception("alert_rule failed alert_id={}", entry.alert_id)
+        return triggers

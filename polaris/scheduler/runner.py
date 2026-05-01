@@ -25,6 +25,10 @@ def start() -> None:
     if _SCHEDULER is not None and _SCHEDULER.running:
         raise SchedulerAlreadyRunningError("scheduler already started")
 
+    # Side-effect import populates _REGISTERED_JOBS for jobs that haven't
+    # been touched yet in this process.
+    import polaris.scheduler.jobs  # noqa: F401, PLC0415
+
     tz = ZoneInfo(get_settings().timezone)
     _SCHEDULER = BackgroundScheduler(timezone=tz)
 

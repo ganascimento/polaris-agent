@@ -21,8 +21,10 @@ from loguru import logger
 
 from polaris.db import engine as _engine_module
 from polaris.expenses import ExpensesService
+from polaris.scheduler import scheduled
 
 
+@scheduled(cron="0 1 1 * *")
 def run_monthly_materialization(*, today: date | None = None) -> None:
     today = today or date.today()
     reference_month = f"{today.year:04d}-{today.month:02d}"
