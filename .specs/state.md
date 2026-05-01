@@ -99,14 +99,14 @@
 
 | #   | Feature                | Status   | Depende        | Use cases | Notes                                                                                                   |
 | --- | ---------------------- | -------- | -------------- | --------- | ------------------------------------------------------------------------------------------------------- |
-| 45  | alerts_scheduler       | pendente | 00             | §7        | APScheduler in-process; registry pattern pra cron jobs                                                  |
+| 45  | alerts_scheduler       | concluida | 00             | §7        | APScheduler in-process; registry pattern pra cron jobs                                                  |
 | 46  | alert_config_bootstrap | concluida | 03, 04         | §2, §7    | Pré-popula `alert_config` no first-run com 1 linha por alerta do catálogo (defaults de §5.4.3)          |
 | 47  | alert_catalog_rules    | pendente | 03, 46         | §7        | Regras determinísticas dos 12 alertas (SQL); produz `(alert_id, dedup_key, payload)`                    |
 | 48  | alert_formatter_llm    | pendente | 10, 47         | §7        | LLM opcional pra texto natural amigável; pode ser desabilitado                                          |
 | 49  | morning_evening_jobs   | pendente | 45, 47, 48, 27 | §7        | Jobs 08h e 20h (registra também a função de `27` no cron diário)                                        |
 | 50  | invoice_closing_job    | pendente | 03, 45         | §3, §7    | Diário: percorre `credit_card_invoice` `status = draft` e fecha onde `closing_date <= today`            |
 | 51  | session_cleanup_job    | pendente | 40, 45, 07     | §7        | A cada 5min: varre sessões expiradas, notifica usuário, reseta `state` ou marca debate como `abandoned` |
-| 52  | alert_history_dedup    | pendente | 03, 04, 47     | §7        | Persiste em `alert_history` com UNIQUE `(alert_id, dedup_key)`; popula `notified_at` ao enviar          |
+| 52  | alert_history_dedup    | pendente | 03, 04, 47, 49 | §7        | Persiste em `alert_history` com UNIQUE `(alert_id, dedup_key)`; popula `notified_at` ao enviar          |
 
 ---
 

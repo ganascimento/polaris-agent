@@ -49,9 +49,13 @@ def run_command() -> None:
         raise typer.Exit(code=1) from err
 
     # Lazy import keeps `polaris --version` and admin subcommands fast.
+    from polaris import scheduler as _scheduler
     from polaris.bot import run_bot_sync
 
+    _scheduler.start()
     try:
         run_bot_sync()
     except Exception as err:
         raise typer.Exit(code=1) from err
+    finally:
+        _scheduler.shutdown()
