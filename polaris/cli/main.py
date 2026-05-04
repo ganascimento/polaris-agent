@@ -7,6 +7,7 @@ from polaris import __version__  # noqa: E402
 from polaris.cli.config import config_app  # noqa: E402
 from polaris.cli.llm import llm_app  # noqa: E402
 from polaris.cli.locale import locale_app  # noqa: E402
+from polaris.cli.market import market_app  # noqa: E402
 from polaris.cli.users import users_app  # noqa: E402
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -15,6 +16,7 @@ app.add_typer(users_app, name="users")
 app.add_typer(llm_app, name="llm")
 app.add_typer(config_app, name="config")
 app.add_typer(locale_app, name="locale")
+app.add_typer(market_app, name="market")
 
 
 def _version_callback(value: bool) -> None:

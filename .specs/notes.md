@@ -32,6 +32,10 @@
 
 - **Subcomandos administrativos da CLI não disparam `run_startup_migrations`.** Convenção das features 15/16/42: `users`, `llm`, `config`, `locale` rodam sem auto-migrate. `polaris run` (e qualquer entrypoint que efetivamente sirva o bot) é quem dispara.
 
+- **Mock LLM em testes de agente.** Pattern para features de agente (55, 56, e futuras 57/58/59/60): `with patch("polaris.debate.agents._base.structured_output", return_value=pyd_msg):` + `llm_factory = MagicMock(return_value=MagicMock())`. Não há chamada HTTP real — `respx` strict não é necessário porque o ponto de mock fica acima do client. Inspecionar prompt enviado via `struct_mock.call_args.args[2][1].content` (HumanMessage). Loguru sink fixture (`logger.add(io.StringIO(), ...)`) verifica logs de override.
+
+- **Bootstrap migration força `merge` em test seeding.** Quando uma tabela é pré-populada por migration (ex.: `alert_config` em 0005, `market_rate` em 0006), tests que seedam essa tabela diretamente devem usar `session.merge(Model(...))` em vez de `session.add(...)` — `add` viola UNIQUE constraint. Para tests que dependem de DB **vazio** nessa tabela, fazer `session.query(Model).delete(); session.commit()` no setup. Aplica a qualquer table com bootstrap defaults.
+
 - **Repositories de tabelas-config oferecem variantes strict + graceful.** Quando a entidade de domínio valida o `alert_id`/enum em `__post_init__` (ex.: `AlertConfig` rejeita id fora do `ALERT_CATALOG`), uma row órfã deixada por migration antiga ou downgrade quebra o `list_all()` strict. Padrão: manter `list_all()` strict (reflete a invariante) **e** expor `list_all_known()` que captura `Unknown*Error` por row, loga warning, e omite. Caller que tolera desalinhamento (UI/listagem) usa o graceful; caller que exige invariante (job determinístico) usa o strict. Aplicado em feature 37 (`AlertConfigRepository`); reaplicar em qualquer config-table com domain entity validando enum no `__post_init__`.
 
 ---
@@ -111,6 +115,8 @@
 ---
 
 ## Dívida Técnica
+
+- **`Snapshot.cashflow_projection.months` é stub na feature 53.** O service materializa 12 `MonthlyCashflow` com `inflows=0`, `fixed_outflows=0`, `card_outflows=0`, `projected_balance_end=current_balance` — `current_balance` é real, mas a projeção mensal não. `data_quality.caveats` só sinaliza histórico curto (`months_of_history < 3`), não a stub-ness da projeção. **Agentes 55/56/57 recebem zeros sem caveat dedicado.** Promover quando `ForecastsService` ganhar projeção multi-mês: substituir o stub por loop sobre `forecast_month_close` ou helper agregado, e adicionar caveat `("cashflow_projection", "projection_unavailable")` se a fonte falhar.
 
 - **Heavy deps no dev local (faster-whisper, pdftotext, langchain).** `pip install -e .[dev]` foi feito com `--no-deps` + libs leves manuais porque `pdftotext` exige `libpoppler-cpp-dev` e `faster-whisper` baixa modelos de centenas de MB. Em produção o `Dockerfile` cobre (volume em `${DATA_DIR}/whisper_models` via `STT_MODEL_DIR`). Em dev local sem `faster-whisper` instalado: `_get_model()` levanta `ModuleNotFoundError`, handler de voz captura como `AudioTranscriptionError` e responde `bot.audio_transcription_failed`. Pra exercitar voz em dev: `apt install libpoppler-cpp-dev` + `pip install faster-whisper` (1º run baixa modelo `small` ~500MB pro `STT_MODEL_DIR`).
 

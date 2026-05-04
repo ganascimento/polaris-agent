@@ -84,7 +84,7 @@ def test_migration_0005_downgrade_removes_12_rows():
     with _temp_db_url() as url:
         cfg = _alembic_config(url)
         command.upgrade(cfg, "head")
-        command.downgrade(cfg, "-1")
+        command.downgrade(cfg, "0004")
 
         engine = create_engine(url, future=True)
         try:
@@ -115,7 +115,7 @@ def test_migration_0005_downgrade_only_removes_canonical_ids():
         finally:
             engine.dispose()
 
-        command.downgrade(cfg, "-1")
+        command.downgrade(cfg, "0004")
 
         engine = create_engine(url, future=True)
         try:
