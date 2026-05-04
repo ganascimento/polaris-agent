@@ -84,6 +84,8 @@
 
 - **Audio confidence threshold (feature 44).** `AUDIO_CONFIDENCE_THRESHOLD=0.6` é chute inicial baseado em `exp(avg_logprob)` agregado por duração. Abaixo disso o handler pede confirmação eco do transcript. Calibrar com uso real — se o usuário reclamar de "muito perguntando" baixar pra 0.4; se transcrições ruins escaparem, subir pra 0.7.
 
+- **`MissingInfoAggregator` agrupa por top-3 tokens significativos (feature 61).** Normalização: lowercase + strip punctuation + remove stopwords + alfabética; `_TOPIC_KEY_TOKENS=3`. Sem embeddings no MVP. Se em uso real ficar ruidoso (perguntas semanticamente iguais com tokens diferentes não agrupam), trocar por embeddings ou ajustar stopwords/N. Stopword list inicial em `polaris/debate/domain/services/missing_info_aggregator.py::_STOPWORDS`.
+
 ---
 
 ## Decisões de Implementação (cross-feature)

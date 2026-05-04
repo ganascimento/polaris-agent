@@ -16,6 +16,7 @@ class DebateSession:
     status: DebateStatus
     r1_messages: list[Any] | None = None
     r2_messages: list[Any] | None = None
+    r3_messages: list[Any] | None = None
     pending_question: dict[str, Any] | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None

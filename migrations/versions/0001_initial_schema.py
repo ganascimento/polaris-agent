@@ -44,6 +44,7 @@ _INITIAL_TABLES: tuple[str, ...] = (
 # set of column names introduced after 0001.
 _COLUMNS_ADDED_LATER: dict[str, frozenset[str]] = {
     "credit_card_purchase": frozenset({"category"}),  # added in 0003
+    "debate_session": frozenset({"r3_messages"}),  # added in 0007
 }
 
 

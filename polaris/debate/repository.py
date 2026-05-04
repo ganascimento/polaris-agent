@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from polaris.db.enums import DebateStatus
@@ -32,6 +33,7 @@ class DebateSessionRepository:
             status=status,
             r1_messages=None,
             r2_messages=None,
+            r3_messages=None,
             pending_question=None,
             created_at=now,
             updated_at=now,
@@ -53,3 +55,20 @@ class DebateSessionRepository:
         if model is None:
             raise ValueError(f"debate {debate.id} not found")
         DebateSessionMapper.to_model(debate, row=model)
+
+    def abandon_other_paused_for_user(self, *, telegram_user_id: int, except_debate_id: str) -> int:
+        stmt = (
+            update(DebateSessionModel)
+            .where(
+                DebateSessionModel.telegram_user_id == telegram_user_id,
+                DebateSessionModel.status == DebateStatus.paused_awaiting_user,
+                DebateSessionModel.id != except_debate_id,
+            )
+            .values(
+                status=DebateStatus.abandoned,
+                updated_at=datetime.now(UTC),
+            )
+        )
+        result = self._session.execute(stmt)
+        self._session.flush()
+        return result.rowcount or 0

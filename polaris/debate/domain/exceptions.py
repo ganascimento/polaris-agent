@@ -9,6 +9,9 @@ class SnapshotBuilderError(Exception): ...
 class SnapshotDeserializationError(Exception): ...
 
 
+class Round1ConfigError(Exception): ...
+
+
 class AgentMessageInvalidError(Exception):
     def __init__(self, errors: list[dict[str, Any]]) -> None:
         self.errors = errors

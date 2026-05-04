@@ -1,11 +1,21 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
 from polaris.cards.repository import CreditCardPurchaseRepository, CreditCardRepository
+from polaris.conversation.service import ConversationSessionService
+from polaris.db.enums import ConversationState, DebateStatus
+from polaris.debate.agents._base import BaseAgent
+from polaris.debate.domain.services.missing_info_aggregator import (
+    MissingInfoAggregator,
+    MissingInfoOutcome,
+)
+from polaris.debate.domain.services.round_1 import Round1Result, Round1Runner
+from polaris.debate.domain.services.round_2 import Round2Result, Round2Runner
+from polaris.debate.domain.services.round_3 import Round3Result, Round3Runner
 from polaris.debate.domain.services.snapshot_builder import (
     SnapshotBuilder,
     _CashflowInput,
@@ -21,6 +31,8 @@ from polaris.debate.domain.snapshot import (
     MonthlyCashflow,
     Snapshot,
 )
+from polaris.debate.mapper import AgentMessageMapper
+from polaris.debate.repository import DebateSessionRepository
 from polaris.expenses.repository import (
     BankTransactionRepository,
     FixedExpenseEntryRepository,
@@ -175,3 +187,108 @@ class SnapshotService:
             market_input=market_input,
             history_meta=history_meta,
         )
+
+
+class DebateService:
+    def __init__(self, session: Session) -> None:
+        self._repo = DebateSessionRepository(session)
+
+    def run_round_1(self, *, debate_id: str, agents: tuple[BaseAgent, ...]) -> Round1Result:
+        debate = self._repo.load(debate_id)
+        if debate is None:
+            raise ValueError(f"debate {debate_id} not found")
+        runner = Round1Runner(agents=agents)
+        result = runner.run(snapshot=debate.snapshot)
+        debate.r1_messages = [AgentMessageMapper.to_json(m) for m in result.messages]
+        self._repo.save(debate)
+        return result
+
+    def run_round_2(self, *, debate_id: str, agents: tuple[BaseAgent, ...]) -> Round2Result:
+        debate = self._repo.load(debate_id)
+        if debate is None:
+            raise ValueError(f"debate {debate_id} not found")
+        if not debate.r1_messages:
+            raise ValueError(f"debate {debate_id} has no R1 messages")
+        r1 = tuple(AgentMessageMapper.from_json(d) for d in debate.r1_messages)
+        runner = Round2Runner(agents=agents)
+        result = runner.run(snapshot=debate.snapshot, r1_messages=r1)
+        debate.r2_messages = [AgentMessageMapper.to_json(m) for m in result.messages]
+        self._repo.save(debate)
+        return result
+
+    def run_round_3(self, *, debate_id: str, agents: tuple[BaseAgent, ...]) -> Round3Result:
+        debate = self._repo.load(debate_id)
+        if debate is None:
+            raise ValueError(f"debate {debate_id} not found")
+        if not debate.r1_messages:
+            raise ValueError(f"debate {debate_id} has no R1 messages")
+        if not debate.r2_messages:
+            raise ValueError(f"debate {debate_id} has no R2 messages")
+        r1 = tuple(AgentMessageMapper.from_json(d) for d in debate.r1_messages)
+        r2 = tuple(AgentMessageMapper.from_json(d) for d in debate.r2_messages)
+        runner = Round3Runner(agents=agents)
+        result = runner.run(snapshot=debate.snapshot, r1_messages=r1, r2_messages=r2)
+        debate.r3_messages = [AgentMessageMapper.to_json(m) for m in result.messages]
+        self._repo.save(debate)
+        return result
+
+    def aggregate_after_round_1(
+        self,
+        *,
+        debate_id: str,
+        conversation_service: ConversationSessionService,
+    ) -> MissingInfoOutcome:
+        debate = self._repo.load(debate_id)
+        if debate is None:
+            raise ValueError(f"debate {debate_id} not found")
+        if not debate.r1_messages:
+            raise ValueError(f"debate {debate_id} has no R1 messages")
+        r1 = tuple(AgentMessageMapper.from_json(d) for d in debate.r1_messages)
+        outcome = MissingInfoAggregator().aggregate(r1)
+
+        if outcome.kind == "pause":
+            question = outcome.pause_question
+            assert question is not None
+            self._repo.abandon_other_paused_for_user(
+                telegram_user_id=debate.telegram_user_id,
+                except_debate_id=debate.id,
+            )
+            debate.status = DebateStatus.paused_awaiting_user
+            debate.pending_question = {
+                "topic": question.topic,
+                "requesting_agents": [a.value for a in question.requesting_agents],
+                "original_phrasings": list(question.original_phrasings),
+                "round": 1,
+            }
+            self._repo.save(debate)
+            now = datetime.now(UTC)
+            conversation_service.set_state(
+                debate.telegram_user_id,
+                state=ConversationState.awaiting_debate_answer,
+                payload={"debate_id": debate.id},
+                now=now,
+            )
+        return outcome
+
+    def resume_with_user_answer(
+        self,
+        *,
+        debate_id: str,
+        answer: str,
+        conversation_service: ConversationSessionService,
+    ) -> None:
+        debate = self._repo.load(debate_id)
+        if debate is None:
+            raise ValueError(f"debate {debate_id} not found")
+        if debate.status != DebateStatus.paused_awaiting_user:
+            raise ValueError(f"debate {debate_id} is not paused (status={debate.status.value})")
+        if debate.pending_question is None:
+            raise ValueError(f"debate {debate_id} has no pending question")
+        phrasings = debate.pending_question.get("original_phrasings") or []
+        question_text = "; ".join(phrasings) if phrasings else "<unknown>"
+        debate.snapshot = debate.snapshot.with_user_context(question_text, answer)
+        debate.status = DebateStatus.running
+        debate.pending_question = None
+        self._repo.save(debate)
+        now = datetime.now(UTC)
+        conversation_service.reset_to_idle(debate.telegram_user_id, now=now)
