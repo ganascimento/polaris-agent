@@ -99,6 +99,12 @@ def cli_db(tmp_path, monkeypatch):
     monkeypatch.setattr("polaris.llm.factory.get_session", fake_get_session)
     monkeypatch.setattr("polaris.llm.budget.get_session", fake_get_session)
     monkeypatch.setattr("polaris.llm.usage_callback.get_session", fake_get_session)
+    try:
+        import polaris.cli.stats  # noqa: F401
+
+        monkeypatch.setattr("polaris.cli.stats.get_session", fake_get_session)
+    except ModuleNotFoundError:
+        pass
 
     from polaris.i18n.translator import invalidate_current_locale
 

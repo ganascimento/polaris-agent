@@ -89,3 +89,51 @@ def aggregate_for_month(session: Session, reference_month: str | None = None) ->
         "by_role": by_role,
         "by_model": by_model,
     }
+
+
+def top_roles_by_cost(aggregated: dict, limit: int = 5) -> list[dict]:
+    by_role: dict[str, dict] = aggregated.get("by_role") or {}
+    entries = [
+        {"role": role, "calls": payload["calls"], "cost": payload["cost"]}
+        for role, payload in by_role.items()
+    ]
+    entries.sort(key=lambda e: (-Decimal(str(e["cost"])), e["role"]))
+    return entries[:limit]
+
+
+def recent_errors(
+    session: Session,
+    limit: int = 20,
+    reference_month: str | None = None,
+) -> list[dict]:
+    stmt = select(
+        LLMUsageModel.timestamp,
+        LLMUsageModel.function_role,
+        LLMUsageModel.provider,
+        LLMUsageModel.model,
+        LLMUsageModel.error,
+    ).where(LLMUsageModel.error.is_not(None))
+    if reference_month is not None:
+        month = _parse_month(reference_month)
+        end_month = _next_month(month)
+        start = datetime(month.year, month.month, 1, tzinfo=timezone.utc)
+        end = datetime(end_month.year, end_month.month, 1, tzinfo=timezone.utc)
+        stmt = stmt.where(LLMUsageModel.timestamp >= start, LLMUsageModel.timestamp < end)
+    stmt = stmt.order_by(LLMUsageModel.timestamp.desc()).limit(limit)
+    result: list[dict] = []
+    for ts, role, provider, model, error in session.execute(stmt).all():
+        msg = error or ""
+        if len(msg) > 200:
+            msg = msg[:200] + "..."
+        prov = provider.value if hasattr(provider, "value") else str(provider)
+        ts_str = ts.isoformat() if ts else ""
+        result.append(
+            {
+                "timestamp": ts_str,
+                "function_role": role,
+                "provider": prov,
+                "model": model,
+                "error": msg,
+            }
+        )
+    return result

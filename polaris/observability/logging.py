@@ -3,6 +3,7 @@ import sys
 from loguru import logger
 
 from polaris.config import get_settings
+from polaris.observability.log_path import current_log_path
 from polaris.observability.redaction import redact
 
 _LOG_FORMAT = (
@@ -23,8 +24,8 @@ def _redaction_filter(record: dict) -> bool:
 
 def configure_logging() -> None:
     settings = get_settings()
-    logs_dir = settings.data_dir / "logs"
-    logs_dir.mkdir(parents=True, exist_ok=True)
+    log_path = current_log_path()
+    log_path.parent.mkdir(parents=True, exist_ok=True)
 
     logger.remove()
     logger.add(
@@ -34,7 +35,7 @@ def configure_logging() -> None:
         filter=_redaction_filter,
     )
     logger.add(
-        logs_dir / "polaris.log",
+        log_path,
         level=settings.log_level,
         format=_LOG_FORMAT,
         filter=_redaction_filter,
@@ -46,5 +47,5 @@ def configure_logging() -> None:
     logger.info(
         "logging configured: level={}, file={}, rotation=daily, retention=7d",
         settings.log_level,
-        logs_dir / "polaris.log",
+        log_path,
     )

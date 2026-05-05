@@ -1,44 +1,12 @@
-import shutil
-from datetime import datetime, timezone
 from pathlib import Path
 
 from alembic import command
-from alembic.config import Config
 from loguru import logger
 
 from polaris.config import get_settings
+from polaris.db.maintenance import _alembic_config, _make_backup, _rotate_backups
 
-
-def _alembic_config(database_url: str) -> Config:
-    cfg = Config("alembic.ini")
-    cfg.set_main_option("sqlalchemy.url", database_url)
-    return cfg
-
-
-def _make_pre_migrate_backup(db_path: Path, backups_dir: Path) -> Path:
-    backups_dir.mkdir(parents=True, exist_ok=True)
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    dest = backups_dir / f"pre-migrate-{ts}.sqlite"
-    shutil.copy2(db_path, dest)
-    logger.info("pre-migrate backup created: {}", dest)
-    return dest
-
-
-def _rotate_backups(backups_dir: Path, prefix: str, keep: int) -> list[Path]:
-    if not backups_dir.exists():
-        return []
-    candidates = sorted(
-        backups_dir.glob(f"{prefix}*.sqlite"),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
-    if len(candidates) <= keep:
-        return []
-    to_delete = candidates[keep:]
-    for path in to_delete:
-        path.unlink()
-    logger.info("rotated backups: kept {}, deleted {}", keep, len(to_delete))
-    return to_delete
+__all__ = ["run_startup_migrations", "_rotate_backups", "command"]
 
 
 def run_startup_migrations() -> None:
@@ -52,7 +20,7 @@ def run_startup_migrations() -> None:
     backup_path: Path | None = None
 
     if db_path.exists():
-        backup_path = _make_pre_migrate_backup(db_path, backups_dir)
+        backup_path = _make_backup(db_path, backups_dir, prefix="pre-migrate-")
     else:
         backups_dir.mkdir(parents=True, exist_ok=True)
 

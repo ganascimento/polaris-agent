@@ -96,7 +96,9 @@
 
 - **Engine SQLAlchemy lazy.** `polaris/db/engine.py` expõe `get_engine()` (e `get_session()`); nunca um `engine` global no top-level. `create_engine(get_settings()...)` em import-time força `Settings()` a validar envs durante `import polaris.db`, quebrando `polaris --version` sem envs configuradas. Features novas usam `from polaris.db import get_engine` — nunca importam `engine` direto.
 
-- **`alembic.ini` resolvido pelo cwd.** `Config("alembic.ini")` em `polaris/db/startup.py` é relativo. Container: `WORKDIR=/app` + copies cobrem. Dev: cwd é raiz do repo. Se algum dia precisar rodar de outro diretório, embrulhar `alembic.ini` + `migrations/` dentro do pacote `polaris/` via `importlib.resources`.
+- **`alembic.ini` resolvido pelo cwd.** `Config("alembic.ini")` em `polaris/db/maintenance.py` (consumido por `startup.py` e pelo CLI `polaris/cli/db.py`) é relativo. Container: `WORKDIR=/app` + copies cobrem. Dev: cwd é raiz do repo. Se algum dia precisar rodar de outro diretório, embrulhar `alembic.ini` + `migrations/` dentro do pacote `polaris/` via `importlib.resources`.
+
+- **Plumbing de migration vive em `polaris/db/maintenance.py`.** `_alembic_config`, `_make_backup` (genérico, prefix-driven), `_rotate_backups`, `manual_backup`, `restore_from`, `rollback_one` ficam em `maintenance.py`. `polaris/db/startup.py` é fachada fina sobre eles e re-exporta `run_startup_migrations`, `_rotate_backups`, `command` para retrocompat dos testes da feature 06. **Apenas `pre-migrate-*` é rotacionado (mantém 10);** `manual-*`, `pre-restore-*` e `pre-rollback-*` não rotacionam (frequência baixa). `db migrate` ignora `SKIP_AUTO_MIGRATE` — operador chamou explicitamente.
 
 - **`configure_logging()` no callback do CLI, não no import.** Em `app.callback()` em `polaris/cli/main.py` pra que `polaris --version`/`--help` não criem `${DATA_DIR}/logs/`. Subcomandos administrativos podem confiar que logger já está configurado pelo callback raiz.
 

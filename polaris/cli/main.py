@@ -5,18 +5,26 @@ load_dotenv()
 
 from polaris import __version__  # noqa: E402
 from polaris.cli.config import config_app  # noqa: E402
+from polaris.cli.db import db_app  # noqa: E402
 from polaris.cli.llm import llm_app  # noqa: E402
 from polaris.cli.locale import locale_app  # noqa: E402
+from polaris.cli.logs import logs_app  # noqa: E402
 from polaris.cli.market import market_app  # noqa: E402
+from polaris.cli.stats import stats_app  # noqa: E402
 from polaris.cli.users import users_app  # noqa: E402
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
-# Admin subcommands (`users`, `llm`, `config`, `locale`) do not run startup migrations.
+# Admin subcommands (`users`, `llm`, `config`, `locale`, `market`, `stats`, `logs`, `db`)
+# do not run startup migrations from the root callback. `db migrate` invokes
+# run_startup_migrations explicitly inside the command itself.
 app.add_typer(users_app, name="users")
 app.add_typer(llm_app, name="llm")
 app.add_typer(config_app, name="config")
 app.add_typer(locale_app, name="locale")
 app.add_typer(market_app, name="market")
+app.add_typer(stats_app, name="stats")
+app.add_typer(logs_app, name="logs")
+app.add_typer(db_app, name="db")
 
 
 def _version_callback(value: bool) -> None:

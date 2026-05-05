@@ -135,9 +135,9 @@
 
 | #   | Feature   | Status   | Depende | Use cases | Notes                                                                               |
 | --- | --------- | -------- | ------- | --------- | ----------------------------------------------------------------------------------- |
-| 67  | cli_stats | pendente | 12, 13  | §9, §10   | `polaris stats` (sumário, `--month`, `--by-role`, `--by-model`, `budget`, `errors`) |
-| 68  | cli_logs  | pendente | 05, 02  | §9        | `polaris logs view/tail/path` (TUI via `lnav`)                                      |
-| 69  | cli_db    | pendente | 03, 06  | §9, §11   | `polaris db migrate/rollback/backup/restore`                                        |
+| 67  | cli_stats | concluida | 12, 13  | §9, §10   | `polaris stats` (sumário, `--month`, `--by-role`, `--by-model`, `budget`, `errors`) |
+| 68  | cli_logs  | concluida | 05, 02  | §9        | `polaris logs view/tail/path` (TUI via `lnav`)                                      |
+| 69  | cli_db    | concluida | 03, 06  | §9, §11   | `polaris db migrate/rollback/backup/restore`                                        |
 
 ---
 
