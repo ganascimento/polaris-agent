@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     audio_max_duration_seconds: int = Field(default=300, ge=1)
     audio_max_size_bytes: int = Field(default=20 * 1024 * 1024, ge=1)
     alert_formatter_enabled: bool = True
+    debate_global_deadline_s: float = Field(default=150.0, gt=0)
+    debate_r1_timeout_s: float = Field(default=45.0, gt=0)
+    debate_r2_per_agent_timeout_s: float = Field(default=25.0, gt=0)
+    debate_r3_per_agent_timeout_s: float = Field(default=25.0, gt=0)
+    debate_formatter_timeout_s: float = Field(default=10.0, gt=0)
 
     @field_validator("authorized_telegram_ids", mode="before")
     @classmethod

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutTimeout
 from dataclasses import dataclass
 from typing import Literal
 
@@ -22,7 +24,7 @@ _REQUIRED_AGENTS = frozenset(_FIXED_ORDER)
 @dataclass(frozen=True)
 class Round3Failure:
     agent: AgentName
-    reason: Literal["invalid", "exception", "missing_responds_to"]
+    reason: Literal["invalid", "exception", "missing_responds_to", "timeout"]
     detail: str
 
 
@@ -66,8 +68,29 @@ class Round3Runner:
                 r2_messages=r2_messages,
                 r2_partial_in_round=tuple(produced),
             )
+            inner = ThreadPoolExecutor(max_workers=1)
             try:
-                msg = agent.decide(snapshot=snapshot, visibility=visibility, deadline_s=deadline_s)
+                fut = inner.submit(
+                    agent.decide,
+                    snapshot=snapshot,
+                    visibility=visibility,
+                    deadline_s=deadline_s,
+                )
+                msg = fut.result(timeout=deadline_s)
+            except FutTimeout:
+                fut.cancel()
+                failures.append(
+                    Round3Failure(
+                        agent=agent.agent_name,
+                        reason="timeout",
+                        detail=f"exceeded {deadline_s}s",
+                    )
+                )
+                logger.warning(
+                    "round 3 agent failure: agent_name={} reason=timeout",
+                    agent.agent_name.value,
+                )
+                continue
             except AgentMessageInvalidError as exc:
                 failures.append(
                     Round3Failure(agent=agent.agent_name, reason="invalid", detail=str(exc))
@@ -88,6 +111,8 @@ class Round3Runner:
                     exc,
                 )
                 continue
+            finally:
+                inner.shutdown(wait=False, cancel_futures=True)
 
             if not msg.responds_to:
                 failures.append(

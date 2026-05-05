@@ -2,7 +2,7 @@
 
 Each call to `make_fake_agent` returns a fresh subclass of `BaseAgent` with
 `agent_name` as ClassVar and `decide` overridden by a behavior callable.
-Records the `AgentVisibility` received on each call.
+Records the `AgentVisibility` and deadline received on each call.
 """
 
 from __future__ import annotations
@@ -35,12 +35,14 @@ def make_fake_agent(
         log_role=f"agent_{agent_name.value}",
     )
     instance.calls = []
+    instance.deadlines = []
     return instance
 
 
 def _make_decide(behavior: Callable[[Snapshot, AgentVisibility], AgentMessage]):
     def decide(self, *, snapshot, visibility, deadline_s=25.0):
         self.calls.append(visibility)
+        self.deadlines.append(deadline_s)
         return behavior(snapshot, visibility)
 
     return decide

@@ -395,6 +395,7 @@ class DebateSessionMapper:
             r1_messages=model.r1_messages,
             r2_messages=model.r2_messages,
             r3_messages=model.r3_messages,
+            verdict_data=model.verdict_data,
             pending_question=model.pending_question,
             created_at=model.created_at,
             updated_at=model.updated_at,
@@ -415,6 +416,7 @@ class DebateSessionMapper:
         target.r1_messages = entity.r1_messages
         target.r2_messages = entity.r2_messages
         target.r3_messages = entity.r3_messages
+        target.verdict_data = entity.verdict_data
         target.pending_question = entity.pending_question
         if entity.created_at is not None:
             target.created_at = entity.created_at

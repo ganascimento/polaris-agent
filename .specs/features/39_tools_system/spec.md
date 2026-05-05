@@ -55,22 +55,28 @@ Destrava: visibilidade da configuração e custos via chat. Permite ao usuário 
 
 ## Arquivos Envolvidos
 
+**Status atual (2026-05-04):** `polaris/tools/system.py` **já contém** 2 das 7 tools:
+- `get_market_rates` (já implementado, feature 66)
+- `update_market_rate` (já implementado, feature 66)
+
+`polaris/tools/_schemas/market.py` (já existe) define `GetMarketRatesInput` e `UpdateMarketRateInput`. Esta feature **adiciona** as 5 tools restantes ao mesmo arquivo `system.py` sem remover/renomear as existentes.
+
 **Modificar:**
 
 - `polaris/tools/system.py`:
-  - Substituir stub; popular com 7 tools
-  - Manter `register_group(...)`
+  - **Manter** `_get_market_rates`, `_update_market_rate`, `register_group(...)`.
+  - **Adicionar** handlers `_get_locale`, `_set_locale`, `_get_llm_config`, `_get_llm_stats`, `_get_system_status`.
+  - Estender `_TOOL_DEFS` com as 5 novas tuples `(name, desc, handler, schema)`.
 
 **Criar:**
 
-- `polaris/tools/_schemas/system.py`:
-  - `class GetLocaleInput(BaseModel)`: (vazio)
+- `polaris/tools/_schemas/system.py` (novo arquivo, paralelo ao existente `_schemas/market.py`):
+  - `class GetLocaleInput(BaseModel)`: (vazio, `extra="forbid"`)
   - `class SetLocaleInput(BaseModel)`: `locale: Literal["pt-BR", "en-US"]`
   - `class GetLlmConfigInput(BaseModel)`: (vazio)
-  - `class GetLlmStatsInput(BaseModel)`: `reference_month: str | None = None` (formato YYYY-MM)
-  - `class GetMarketRatesInput(BaseModel)`: (vazio)
-  - `class UpdateMarketRateInput(BaseModel)`: `key: Literal["cdi_yearly", "selic_yearly", "inflation_yearly", "user_benchmark_pct_of_cdi"]`, `value: Decimal (gt=0)`
+  - `class GetLlmStatsInput(BaseModel)`: `reference_month: str | None = None` (regex `YYYY-MM`)
   - `class GetSystemStatusInput(BaseModel)`: (vazio)
+  - **Não** redefinir `GetMarketRatesInput`/`UpdateMarketRateInput` — já vivem em `_schemas/market.py`.
 - `polaris/llm/usage_stats.py` (criar **se não existe**):
   - `def aggregate_for_month(session, reference_month: str) -> dict` — agrega `llm_usage` para o mês:
     ```python

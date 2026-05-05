@@ -12,15 +12,15 @@ Tools entregues (alinhadas com tools.md §6.5):
 | `evaluate_decision`     | write (custa LLM) | Variante genérica para decisões abertas (não-compra): `decision_request` em texto livre + `value` opcional       |
 | `get_recent_decisions`  | read  | Histórico de debates avaliados (`debate_session` com `status=completed`); `limit`, filtro por `recommendation`         |
 
-**Importante — dependência cross-block:** state.md cita `38 → 65` — feature 38 depende do **debate inteiro pronto** (até feature 65 inclusive: `debate_timeouts`). Razão: `evaluate_purchase` retorna o veredito final formatado; não pode existir como stub porque o veredito **é** o retorno principal da tool. Sem o motor de debate (features 53-65), a tool 38 não tem o que retornar.
+**Status das dependências (2026-05-04):** features 53-65 (bloco 1.7) estão **todas `concluida`**. A interface real do motor de debate é `DebateOrchestrator.run_decision_with_timeout(debate_id=...)` (feature 65), não `DebateService.run_debate(...)` como originalmente esperado nesta spec. As referências abaixo foram atualizadas. Esta feature **não modifica** o protocolo de debate — só consome.
 
-A feature **não modifica** o protocolo de debate — esse é construído ao longo das features 53-65. A feature 38 entrega:
+A feature 38 entrega:
 
 1. **Tools** (`evaluate_purchase`, `evaluate_decision`, `get_recent_decisions`) com schemas Pydantic v2.
-2. **Wrapper sobre `DebateService`** (entregue por features 58-65 — esta feature 38 só consome a fronteira pública: `start_debate(snapshot_inputs)` ou similar).
-3. **Conversão entre input do usuário (descrição em texto) → snapshot** — chamando `DebateSnapshotBuilder` da feature 53 com `decision_request` populado a partir dos args.
-4. **Tratamento de pausa por `need_info`** (PRD §6.4.5). Quando o debate pausa esperando resposta do usuário, a tool retorna `Result.from_ok({"status": "paused", "question": "...", "debate_id": "..."})` E grava `state=awaiting_debate_answer` em `conversation_session`. O orquestrador (feature 33) detecta o estado, devolve a pergunta ao usuário; a próxima mensagem do usuário **NÃO** entra pelo `run_orchestrator` (feature 33 já discriminou esse estado e roteia pro `debate_resume_handler` do bloco 1.7).
-5. **Tratamento de timeout / budget** — captura `DebateTimeoutError` da feature 65 → `Result.from_fail(internal, "debate timed out", retry_hint="try again")`; captura `BudgetExceededError` → propaga (orquestrador formata mensagem amigável).
+2. **Wrapper sobre `DebateOrchestrator`** (feature 65) — recebe `description`/`total_value`/etc., monta `DecisionRequest`, materializa snapshot via `SnapshotService(session).materialize(...)` (feature 53), persiste `DebateSession` via `DebateSessionRepository.create_with_snapshot(...)`, dispara `DebateOrchestrator.run_decision_with_timeout(debate_id=...)` e propaga o estado final (`completed` / `paused_awaiting_user`).
+3. **Conversão input do usuário → `DecisionRequest`** — campos: `description`, `total_value`, `installments`, `installment_value`, `intended_date`, `user_intent`. Tudo via Pydantic v2 com coerção `str → Decimal` e `str → date`.
+4. **Tratamento de pausa por `need_info`** (PRD §6.4.5). Quando o grafo pausa em `aggregate_after_r1`, `final["status"] == "paused_awaiting_user"`. A tool retorna `Result.from_ok({"status": "paused_awaiting_user", "pending_question": <dict>, "debate_id": "..."})`. O nó `aggregate_after_r1` já gravou `state=awaiting_debate_answer` em `conversation_session` (feature 61); o orquestrador conversacional (feature 33) detecta o estado e devolve a pergunta ao usuário.
+5. **Tratamento de timeout / budget** — captura `TimeBudgetExceededError` (feature 65) → `Result.from_fail(external_dependency, "debate exceeded global deadline", retry_hint="try again later")`; captura `BudgetExceededError` (feature 13 — wrapper LLM) → `Result.from_fail(external_dependency, "monthly LLM budget exceeded", retry_hint=...)`.
 
 Decisões deliberadas:
 
@@ -41,8 +41,9 @@ Decisões deliberadas:
       "debate_id": "<uuid>",
   }
   ```
-  Esta feature 38 **não constrói** essa estrutura; ela **chama** `DebateService.run_debate(snapshot_inputs)` e propaga o retorno. A estrutura final é produzida pelo juiz determinístico (feature 63) + formatter (feature 64).
-- **`get_recent_decisions`** lê `debate_session` com `status=completed`. Filtros: `limit` (default 10), `recommendation` (favorable/against/conditional). Retorno: lista de `{debate_id, completed_at, decision_request, recommendation, confidence}`.
+  Esta feature 38 **não constrói** essa estrutura; ela **invoca** `DebateOrchestrator.run_decision_with_timeout(debate_id=...)` (feature 65) que retorna `DebateGraphState` com `verdict` (do juiz determinístico — feature 63) e `formatted_response` (do formatter LLM — feature 64). A tool repassa esses valores no envelope `Result`.
+- **Persistência do veredito**: o juiz/formatter **não persistem** o veredito por design (feature 63/64 ficam em memória). Para `get_recent_decisions` funcionar, esta feature **adiciona uma coluna `verdict_data: JSON`** em `debate_session` (migration 0008) e atualiza o nó `format` do grafo para escrever ali antes do `END`. Veredito persistido = `{recommendation, confidence, rationale, weights_applied, caveats, data_cited, arguments_by_agent}` (mesmo dict serializado pelo formatter helper).
+- **`get_recent_decisions`** lê `debate_session` com `status IN ('completed', 'paused_awaiting_user')`. Filtros: `limit` (default 10), `recommendation` (proceed/reject/proceed_with_conditions/no_recommendation). Retorno: lista de `{debate_id, completed_at, decision_request_summary, recommendation, confidence, caveats_count, status}`. `recommendation`/`confidence`/`caveats_count` são `null` quando `status == "paused_awaiting_user"` (verdict ainda não computado).
 - **Sem persistir `intent`** — fica embutido no `decision_request` ao montar o snapshot. `intent` no input é só um campo amigável que o LLM (Turno 2) preenche; internamente vira parte da string de `decision_request`.
 - **Concorrência: 1 debate ativo por usuário.** Antes de iniciar, verifica `debate_session` com `status=paused_awaiting_user` para o `telegram_user_id`. Se houver, marca o anterior como `abandoned` (PRD §5.6.5 invariante "ao pausar um novo debate com outro pendente, o anterior vira abandoned"). Mensagem informativa no log; retorno do `evaluate_*` não muda.
 - **Tools são `write` mas NÃO destrutivas** — sem `confirm`. Trade-off: o LLM pode disparar debate desnecessariamente (caro). Mitigação: orquestrador (feature 33) classifica intenção; só roteia pra `route_to_analysis` quando o LLM Turno 1 entende como decisão importante. Se virar problema (debates triviais), aterrissa heurística no Turno 1 ou prompt engineering.
@@ -50,9 +51,9 @@ Decisões deliberadas:
 - **`telegram_user_id` é injetado via `ToolContext`** — o registry da feature 33 chama `get_tools(context)` por turno, e `context.telegram_user_id` é a fonte canônica para `evaluate_purchase`, `evaluate_decision` e `get_recent_decisions`. O UID **não** entra no schema Pydantic exposto ao LLM e não usa global/thread-local.
 - **Locale** propaga via `LocaleConfigService.current_static()` para o formatter (feature 64) — mesmo mecanismo do orquestrador.
 
-Esta feature **não** entrega: `DebateService` (features 58-65), snapshot builder (feature 53), agentes (55-57), juiz (63), formatter (64), checkpointer (62), persistência completa (65 fecha). Entrega só as **3 tools** que são contratos finos sobre esses módulos do bloco 1.7.
+Esta feature **não** entrega: `DebateOrchestrator` (feature 65), snapshot builder (feature 53), agentes (55-57), juiz (63), formatter (64), checkpointer (62). Entrega só as **3 tools** + a coluna `verdict_data` que destrava `get_recent_decisions`.
 
-**Atenção à ordem de implementação:** state.md indica `38 → 65`; ou seja, **esta feature só pode ser implementada depois que o bloco 1.7 inteiro estiver concluído**. O `/build-feature` vai picar feature 38 só quando 65 estiver `concluida`. Esta spec descreve **o contrato esperado**; testes de integration provavelmente requerem mocks até o bloco 1.7 desbloquear.
+**Status atual:** todas as deps do bloco 1.7 concluídas — pode-se implementar usando `DebateOrchestrator` real. Testes ainda mockam `DebateOrchestrator.run_decision_with_timeout` para evitar custo LLM e agentes reais (mocks via `unittest.mock.patch`, pattern consolidado em `notes.md`).
 
 ---
 
@@ -74,6 +75,19 @@ Esta feature **não** entrega: `DebateService` (features 58-65), snapshot builde
   - Substituir stub; popular com 3 tools
   - Implementar `get_tools(context: ToolContext | None = None)`; levantar erro interno controlado se `context is None` (o dispatcher da feature 33 sempre passa contexto)
   - Manter `register_group(...)`
+- `polaris/db/models/debate_session.py` — adicionar `verdict_data: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)`.
+- `polaris/debate/domain/debate_session.py` — adicionar `verdict_data: dict[str, Any] | None = None`.
+- `polaris/debate/mapper.py::DebateSessionMapper` — round-trip de `verdict_data`.
+- `polaris/debate/repository.py`:
+  - `create_with_snapshot` — inicializa `verdict_data=None`.
+  - Adicionar `def list_recent_for_user(self, *, telegram_user_id: int, limit: int = 10, statuses: tuple[DebateStatus, ...] = (...)) -> list[DebateSession]`.
+- `polaris/debate/graph/nodes.py::make_format_node` — recebe `session_factory`; ao final, abre session, escreve `debate.verdict_data = state["verdict"]`, salva.
+- `polaris/debate/graph/builder.py` — passar `session_factory` para `make_format_node`.
+- `migrations/versions/0001_initial_schema.py` — `_COLUMNS_ADDED_LATER` recebe `("debate_session", "verdict_data")`.
+
+**Migration nova:**
+
+- `migrations/versions/0008_add_verdict_data_to_debate_session.py` — `op.add_column("debate_session", sa.Column("verdict_data", sa.JSON, nullable=True))` via `batch_alter_table`.
 
 **Criar:**
 
@@ -86,9 +100,8 @@ Esta feature **não** entrega: `DebateService` (features 58-65), snapshot builde
 
 **Não modificar:**
 
-- Schema do banco — `debate_session` já existe (feature 03); preenchimento por features 58-65
-- Slices `polaris/debate/` ainda não existem (vazio até bloco 1.7)
-- `polaris/tools/{expenses,cards,forecasts,alerts,system}.py` — disjunto
+- Slices `polaris/debate/agents/`, `domain/services/judge.py`, `formatter/`, `graph/` (apenas `nodes.py` + `builder.py` para wiring de persistência do veredito).
+- `polaris/tools/{expenses,cards,forecasts,alerts,system}.py` — disjunto.
 
 ---
 
@@ -105,12 +118,14 @@ Esta feature **não** entrega: `DebateService` (features 58-65), snapshot builde
 
 **Tools — `evaluate_purchase`**
 
-- [ ] Args válidos → constrói `decision_request` string como `"Buy {description} for {total_value} BRL in {installments}x{; intent: {intent}}"` (English; LLM internal)
-- [ ] Chama `DebateService(session).run_debate(uid=..., decision_request=...)` (interface da feature 65)
-- [ ] **Caminho feliz:** retorna `Result.from_ok({"status": "completed", "recommendation": ..., "confidence": ..., "rationale": ..., ...})`
-- [ ] **Pausa por `need_info`:** retorna `Result.from_ok({"status": "paused", "question": "...", "debate_id": "..."})`; orquestrador (feature 33) detecta e retorna a `question` ao usuário
-- [ ] **Timeout** (`DebateTimeoutError`): `Result.from_fail(internal, "debate timed out (150s deadline)", retry_hint="try again later")`
-- [ ] **Budget exceeded:** propaga `BudgetExceededError` (orquestrador da feature 33 formata)
+- [ ] Args válidos → constrói `DecisionRequest(description, total_value, installments, installment_value, intended_date, user_intent)` em inglês.
+- [ ] Materializa snapshot via `SnapshotService(session).materialize(telegram_user_id=context.telegram_user_id, decision_request=..., today=context.now.date())`.
+- [ ] Cria `DebateSession` via `DebateSessionRepository.create_with_snapshot(...)` **antes** de qualquer chamada LLM.
+- [ ] Invoca `DebateOrchestrator.run_decision_with_timeout(debate_id=...)` (feature 65) com agentes reais (factory helper monta Conservative/QoL/Investments via `get_llm()` + `DeterministicJudge` + `DebateFormatter`).
+- [ ] **Caminho feliz (`status=completed`):** retorna `Result.from_ok({"status": "completed", "debate_id": ..., "recommendation": ..., "confidence": ..., "formatted_response": <localized prose>})`.
+- [ ] **Pausa por `need_info` (`status=paused_awaiting_user`):** retorna `Result.from_ok({"status": "paused_awaiting_user", "pending_question": <dict>, "debate_id": "..."})`. `conversation_session.state=awaiting_debate_answer` já foi setado pelo nó `aggregate_after_r1` (feature 61).
+- [ ] **Timeout** (`TimeBudgetExceededError`): `Result.from_fail(external_dependency, "debate exceeded global deadline (150s)", retry_hint="try a simpler decision or wait")`.
+- [ ] **Budget exceeded** (`BudgetExceededError` do wrapper LLM, feature 13): `Result.from_fail(external_dependency, "monthly LLM budget exceeded", retry_hint=...)`.
 - [ ] **Debate paralelo pendente** (já existe `paused_awaiting_user` para o uid): marca anterior como `abandoned` antes de iniciar novo. Log warning
 - [ ] Persiste tudo via `DebateService` — esta tool não escreve em DB direto
 
@@ -121,9 +136,10 @@ Esta feature **não** entrega: `DebateService` (features 58-65), snapshot builde
 
 **Tools — `get_recent_decisions`**
 
-- [ ] Lê `debate_session` com `status=completed` ordenado por `updated_at desc`
-- [ ] Aplica `limit` e filter `recommendation`
-- [ ] Cada item: `{debate_id, completed_at, decision_request, recommendation, confidence}` — extrai do `debate_session.snapshot_data` (campo `decision_request`) e dos campos de veredito (storage exato definido pela feature 65)
+- [ ] Lê `debate_session` com `status IN ('completed', 'paused_awaiting_user')` ordenado por `updated_at desc`.
+- [ ] Aplica `limit` (default 10, max 50) e filter `recommendation` (proceed/reject/proceed_with_conditions/no_recommendation).
+- [ ] Cada item: `{debate_id, status, created_at, updated_at, description, total_value, recommendation, confidence, caveats_count}` — `description`/`total_value` extraídos do `snapshot_data.decision_request`; `recommendation`/`confidence`/`caveats_count` extraídos do `verdict_data` (null quando `status=paused_awaiting_user`).
+- [ ] Filtra por `telegram_user_id == context.telegram_user_id` — outros usuários nunca vazam.
 - [ ] Lista vazia → `Result.from_ok({"decisions": []})`
 - [ ] Sem custo de LLM
 

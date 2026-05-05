@@ -28,12 +28,11 @@ Não ler:
 
 TDD aplica — schemas + 3 tools + lógica de pausa + concorrência.
 
-**Pré-requisito:** este feature 38 só pode ser implementado **após** todas as features do bloco 1.7 (53-65) estarem `concluida`. `state.md` cita explicitamente `38 → 65`. Caso esteja desbloqueado, prosseguir; senão, ler a interface esperada do `DebateService` da feature 65 (definida nessa spec) e mockar nos testes integration.
+**Pré-requisito (atualizado 2026-05-04):** features do bloco 1.7 (53-65) **todas concluídas**. A interface real é `DebateOrchestrator.run_decision_with_timeout(debate_id=...)` (feature 65), não `DebateService.run_debate(...)`.
 
-- **Grupo 1 — testes** (sequencial, **pausa para aprovação**): unit (schemas) + integration (tools com `DebateService` mockado).
-- **Grupo 2 — schemas + tools** (sequencial após aprovação): popular `polaris/tools/analysis.py`.
-
-Sem grupo 3 — feature pequena.
+- **Grupo 1 — testes** (sequencial, **pausa para aprovação**): unit (schemas) + integration (tools com `DebateOrchestrator` mockado).
+- **Grupo 2 — schema change + persistência do veredito** (sequencial após aprovação): coluna `verdict_data` em `debate_session` + migration 0008 + nó `format` que persiste.
+- **Grupo 3 — schemas + tools** (sequencial após Grupo 2): popular `polaris/tools/analysis.py`, `_schemas/analysis.py`, `repository.list_recent_for_user`, factory helper que monta os agentes reais.
 
 ---
 
@@ -46,27 +45,73 @@ Sem grupo 3 — feature pequena.
    - `tests/integration/tools/test_tools_analysis.py`
 
 2. Cobertura conforme spec.md "Tests (unit)" e "Tests (integration)". Notas:
-   - **Mock `DebateService`:** patchar `polaris.debate.service.DebateService` (caminho que feature 65 fixar) ou injetar via dependency:
+   - **Mock `DebateOrchestrator.run_decision_with_timeout`:** patchar diretamente o método via `unittest.mock.patch` na fronteira que a tool chama:
      ```python
-     @pytest.fixture
-     def mock_debate_service(monkeypatch):
-         from polaris.tools import analysis as analysis_module
-         mock = MagicMock()
-         monkeypatch.setattr(analysis_module, "DebateService", mock)
-         return mock
+     with patch("polaris.tools.analysis.DebateOrchestrator") as MockOrch:
+         instance = MockOrch.return_value
+         instance.run_decision_with_timeout.return_value = {
+             "status": "completed",
+             "verdict": {"recommendation": "proceed", "confidence": "medium", ...},
+             "formatted_response": "Recomendo prosseguir...",
+             # ... demais campos do DebateGraphState
+         }
      ```
-   - Caso `DebateService` ainda não exista (bloco 1.7 não chegou), criar **stub** em `polaris/debate/service.py` com `class DebateService: def __init__(session): ...` e `def run_debate(...)` que levanta `NotImplementedError`. Patchar para mock nos testes.
-   - **Concorrência:** popular fixture `debate_session` com `status=paused_awaiting_user` para `uid=42`; chamar `evaluate_purchase` mockando `DebateService.run_debate` retornando `completed`; assert via SQL que a sessão anterior virou `abandoned`
-  - **Context propagation:** construir as tools chamando `get_tools(ToolContext(telegram_user_id=42, locale="pt-BR", now=...))`; assert `DebateService.run_debate` foi chamado com `telegram_user_id=42` e `locale="pt-BR"` (ou similar — confirmar pela API definida pela feature 65)
-   - **Status `paused`:** mock retorna `{"status": "paused", "question": "qual sua reserva?", "debate_id": "abc"}`; assert tool retorna `Result.from_ok` com mesmos campos
+   - **Status `paused_awaiting_user`:** mock retorna `{"status": "paused_awaiting_user", "pending_question": {"topic": "horizon investment", "requesting_agents": ["conservative", "investments"], "original_phrasings": [...], "round": 1}, "debate_id": "..."}`; assert tool retorna `Result.from_ok` com mesmos campos.
+   - **Timeout:** mock raise `TimeBudgetExceededError(elapsed_s=151, deadline_s=150, last_node=None)`; assert `Result.from_fail(external_dependency, ...)`.
+   - **Persistência do veredito:** test que após o nó `format` rodar, `repository.load(debate_id).verdict_data` é dict populated.
+   - **Filtro por user em `get_recent_decisions`:** popular 2 debates com user_ids diferentes; chamar tool com `context.telegram_user_id=42`; assert apenas o do 42 retorna.
 
 3. **Parar após criar testes.** Aguardar aprovação.
 
 ---
 
-### Grupo 2 — Schemas + Tools (um agente, sequencial após aprovação)
+### Grupo 2 — Schema change + verdict persistence (um agente, sequencial após aprovação)
 
-**Tarefa:** entregar schemas Pydantic e popular `polaris/tools/analysis.py`.
+**Tarefa:** adicionar coluna `verdict_data` em `debate_session` e wirear o nó `format` do grafo para escrever ali.
+
+1. Modificar `polaris/db/models/debate_session.py`:
+   - Adicionar `verdict_data: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)`.
+2. Modificar `polaris/debate/domain/debate_session.py`:
+   - Adicionar `verdict_data: dict[str, Any] | None = None` no dataclass.
+3. Modificar `polaris/debate/mapper.py::DebateSessionMapper.to_entity/to_model` — round-trip `verdict_data`.
+4. Modificar `polaris/debate/repository.py::create_with_snapshot` — inicializar `verdict_data=None`.
+5. Criar `migrations/versions/0008_add_verdict_data_to_debate_session.py`:
+   ```python
+   def upgrade() -> None:
+       with op.batch_alter_table("debate_session") as batch:
+           batch.add_column(sa.Column("verdict_data", sa.JSON(), nullable=True))
+
+   def downgrade() -> None:
+       with op.batch_alter_table("debate_session") as batch:
+           batch.drop_column("verdict_data")
+   ```
+6. Atualizar `_COLUMNS_ADDED_LATER` em `migrations/versions/0001_initial_schema.py` com `("debate_session", "verdict_data")`.
+7. Modificar `polaris/debate/graph/nodes.py::make_format_node`:
+   - Receber `session_factory` como parâmetro.
+   - Após produzir `formatted_response`, abrir session, ler debate, escrever `debate.verdict_data = state["verdict"]`, salvar.
+8. Modificar `polaris/debate/graph/builder.py::build_debate_graph` — passar `session_factory` para `make_format_node`.
+9. Adicionar `def list_recent_for_user(self, *, telegram_user_id: int, limit: int = 10, statuses: tuple[DebateStatus, ...] = (DebateStatus.completed, DebateStatus.paused_awaiting_user)) -> list[DebateSession]` em `DebateSessionRepository`. Sort por `updated_at DESC`.
+10. Rodar testes do bloco 1.7 + os novos da feature 38 → verde para a parte de schema.
+
+---
+
+### Grupo 3 — Schemas + Tools + Orchestrator factory (um agente, sequencial após Grupo 2)
+
+**Tarefa:** entregar schemas Pydantic, factory helper que monta agentes/judge/formatter, e popular `polaris/tools/analysis.py`.
+
+> **Nota crítica:** os blocos de código abaixo eram esboços baseados na API antiga (`DebateService.run_debate(uid, decision_request, locale)`). A API real (features 53-65) é diferente e o handler deve usar:
+>
+> 1. `DecisionRequest(...)` (dataclass de `polaris.debate`)
+> 2. `SnapshotService(session).materialize(telegram_user_id=..., decision_request=..., today=...)`
+> 3. `DebateSessionRepository(session).create_with_snapshot(...)` → `debate_id`
+> 4. `commit()` antes de qualquer chamada LLM (auditoria)
+> 5. Factory helper monta `DebateOrchestrator` com agentes Conservative/QoL/Investments via `get_llm()`, `DeterministicJudge()`, `DebateFormatter(llm_factory=..., locale=...)`.
+> 6. `orch.run_decision_with_timeout(debate_id=...)` → `DebateGraphState`
+> 7. Tradução do `DebateGraphState` para `Result.from_ok(...)` conforme spec.md.
+>
+> Reescrever os blocos de código abaixo seguindo essa interface real antes de implementar.
+
+
 
 1. Criar `polaris/tools/_schemas/analysis.py`:
    ```python

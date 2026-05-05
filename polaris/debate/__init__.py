@@ -16,9 +16,18 @@ from polaris.debate.domain.exceptions import (
     Round1ConfigError,
     SnapshotBuilderError,
     SnapshotDeserializationError,
+    TimeBudgetExceededError,
 )
 from polaris.debate.domain.services._stance_change import detect_stance_change_with_refute
 from polaris.debate.domain.services.confidence_guard import apply_data_quality_guard
+from polaris.debate.domain.services.judge import (
+    Caveat,
+    DeterministicJudge,
+    JudgeThresholds,
+    Recommendation,
+    Verdict,
+    WeightApplied,
+)
 from polaris.debate.domain.services.missing_info_aggregator import (
     AggregatedQuestion,
     MissingInfoAggregator,
@@ -44,9 +53,17 @@ from polaris.debate.domain.snapshot import (
     SpendingPatterns,
     UserSuppliedContext,
 )
+from polaris.debate.formatter import DebateFormatter, FormattedResponse
+from polaris.debate.graph import (
+    DebateGraphState,
+    build_debate_graph,
+    get_checkpointer,
+)
 from polaris.debate.mapper import AgentMessageMapper
+from polaris.debate.orchestrator import DebateOrchestrator
 from polaris.debate.repository import DebateSessionRepository
 from polaris.debate.service import DebateService, SnapshotService
+from polaris.debate.timeouts import DebateTimeouts, get_default_timeouts
 
 __all__ = [
     "AgentMessage",
@@ -59,23 +76,32 @@ __all__ = [
     "CardCommitment",
     "CashflowProjection",
     "CategoryAverage",
+    "Caveat",
     "Confidence",
     "ConservativeAgent",
     "CreditCardCommitments",
     "DataQuality",
     "DataQualityCaveat",
+    "DebateFormatter",
+    "DebateGraphState",
+    "DebateOrchestrator",
     "DebateService",
+    "DebateTimeouts",
+    "DeterministicJudge",
     "DebateSession",
     "DebateSessionRepository",
     "DecisionRequest",
     "EmergencyReserve",
+    "FormattedResponse",
     "InvestmentsAgent",
+    "JudgeThresholds",
     "MarketAssumption",
     "MissingInfoAggregator",
     "MissingInfoOutcome",
     "MarketAssumptions",
     "MonthlyCashflow",
     "QualityOfLifeAgent",
+    "Recommendation",
     "ResponseType",
     "RespondsToRef",
     "Round1ConfigError",
@@ -95,7 +121,13 @@ __all__ = [
     "SpendingAnomaly",
     "SpendingPatterns",
     "Stance",
+    "TimeBudgetExceededError",
     "UserSuppliedContext",
+    "Verdict",
+    "WeightApplied",
     "apply_data_quality_guard",
+    "build_debate_graph",
     "detect_stance_change_with_refute",
+    "get_checkpointer",
+    "get_default_timeouts",
 ]

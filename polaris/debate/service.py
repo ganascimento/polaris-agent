@@ -193,17 +193,29 @@ class DebateService:
     def __init__(self, session: Session) -> None:
         self._repo = DebateSessionRepository(session)
 
-    def run_round_1(self, *, debate_id: str, agents: tuple[BaseAgent, ...]) -> Round1Result:
+    def run_round_1(
+        self,
+        *,
+        debate_id: str,
+        agents: tuple[BaseAgent, ...],
+        deadline_s: float = 45.0,
+    ) -> Round1Result:
         debate = self._repo.load(debate_id)
         if debate is None:
             raise ValueError(f"debate {debate_id} not found")
         runner = Round1Runner(agents=agents)
-        result = runner.run(snapshot=debate.snapshot)
+        result = runner.run(snapshot=debate.snapshot, deadline_s=deadline_s)
         debate.r1_messages = [AgentMessageMapper.to_json(m) for m in result.messages]
         self._repo.save(debate)
         return result
 
-    def run_round_2(self, *, debate_id: str, agents: tuple[BaseAgent, ...]) -> Round2Result:
+    def run_round_2(
+        self,
+        *,
+        debate_id: str,
+        agents: tuple[BaseAgent, ...],
+        deadline_s: float = 25.0,
+    ) -> Round2Result:
         debate = self._repo.load(debate_id)
         if debate is None:
             raise ValueError(f"debate {debate_id} not found")
@@ -211,12 +223,18 @@ class DebateService:
             raise ValueError(f"debate {debate_id} has no R1 messages")
         r1 = tuple(AgentMessageMapper.from_json(d) for d in debate.r1_messages)
         runner = Round2Runner(agents=agents)
-        result = runner.run(snapshot=debate.snapshot, r1_messages=r1)
+        result = runner.run(snapshot=debate.snapshot, r1_messages=r1, deadline_s=deadline_s)
         debate.r2_messages = [AgentMessageMapper.to_json(m) for m in result.messages]
         self._repo.save(debate)
         return result
 
-    def run_round_3(self, *, debate_id: str, agents: tuple[BaseAgent, ...]) -> Round3Result:
+    def run_round_3(
+        self,
+        *,
+        debate_id: str,
+        agents: tuple[BaseAgent, ...],
+        deadline_s: float = 25.0,
+    ) -> Round3Result:
         debate = self._repo.load(debate_id)
         if debate is None:
             raise ValueError(f"debate {debate_id} not found")
@@ -227,7 +245,12 @@ class DebateService:
         r1 = tuple(AgentMessageMapper.from_json(d) for d in debate.r1_messages)
         r2 = tuple(AgentMessageMapper.from_json(d) for d in debate.r2_messages)
         runner = Round3Runner(agents=agents)
-        result = runner.run(snapshot=debate.snapshot, r1_messages=r1, r2_messages=r2)
+        result = runner.run(
+            snapshot=debate.snapshot,
+            r1_messages=r1,
+            r2_messages=r2,
+            deadline_s=deadline_s,
+        )
         debate.r3_messages = [AgentMessageMapper.to_json(m) for m in result.messages]
         self._repo.save(debate)
         return result
@@ -269,6 +292,47 @@ class DebateService:
                 now=now,
             )
         return outcome
+
+    def run_decision_graph(
+        self,
+        *,
+        debate_id: str,
+        agents: tuple[BaseAgent, ...],
+        judge_fn,
+        formatter_fn,
+        session_factory=None,
+        checkpointer=None,
+        timeouts=None,
+    ):
+        from polaris.db.engine import get_session
+        from polaris.debate.graph.builder import build_debate_graph
+
+        debate = self._repo.load(debate_id)
+        if debate is None:
+            raise ValueError(f"debate {debate_id} not found")
+
+        factory = session_factory or get_session
+        graph = build_debate_graph(
+            agents=agents,
+            session_factory=factory,
+            judge_fn=judge_fn,
+            formatter_fn=formatter_fn,
+            checkpointer=checkpointer,
+            timeouts=timeouts,
+        )
+        from polaris.debate.mapper import SnapshotMapper as _SM
+
+        initial = {
+            "debate_id": debate.id,
+            "telegram_user_id": debate.telegram_user_id,
+            "snapshot": _SM.to_json(debate.snapshot),
+            "r1_messages": debate.r1_messages or [],
+            "r2_messages": debate.r2_messages or [],
+            "r3_messages": debate.r3_messages or [],
+            "pending_question": debate.pending_question,
+            "status": debate.status.value,
+        }
+        return graph.invoke(initial, config={"configurable": {"thread_id": debate.id}})
 
     def resume_with_user_answer(
         self,

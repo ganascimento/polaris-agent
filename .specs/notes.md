@@ -42,6 +42,10 @@
 
 ## Edge Cases Conhecidos
 
+- **Threads de background pós-timeout do debate (feature 65).** `DebateOrchestrator.run_decision_with_timeout` envolve o grafo num `ThreadPoolExecutor.shutdown(wait=False)` e marca `debate.status = abandoned` no DB. Python não cancela threads cooperativamente — o thread interno pode continuar rodando e gravar `r1/r2/r3_messages` (ou até `formatted_response`) em DB depois do `abandoned`. Há race: marcação `abandoned` precede o thread terminar; subsequente `completed` pode sobrepor. Aceito no MVP. Mitigação: futura migração para asyncio com cancelamento cooperativo, OU usar `langgraph` async API.
+
+- **Resume do debate após pause depende de `user_supplied_context` populated (feature 62).** O nó `aggregate_after_r1` no grafo LangGraph detecta resume comparando `state["snapshot"]["user_supplied_context"]["entries"]` — se não-vazio, pula re-aggregação. Sem isso, re-invocar o grafo com mesmas r1_messages (que ainda têm o mesmo `missing_info`) pausaria de novo eternamente. Implica que `DebateService.resume_with_user_answer` **deve** sempre injetar via `Snapshot.with_user_context` antes do segundo invoke.
+
 - **`pdftotext` é dependência dura.** `polaris/ingestion/_pdf.py::extract_pdf_text` usa subprocess + Poppler. `FileNotFoundError`/`TimeoutExpired`/`CalledProcessError` viram `RuntimeError` distinto de `UnknownFileError`. Caller (feature 25) trata `RuntimeError` como falha de ambiente, não de classificação. Threshold imagem-vs-texto: 20 chars/página (PRD §5.1.6).
 
 - **TZ normalisation no roundtrip SQLite.** SQLite descarta tzinfo mesmo com `DateTime(timezone=True)`. Mappers que comparem datetimes lidos do DB com datetimes parsed (UTC-aware) precisam normalizar via `_ensure_utc()` ou tratar naive como UTC explicitamente. Sem isso, dedup por timestamp falha silenciosamente. Aplicado em features 24, 40.

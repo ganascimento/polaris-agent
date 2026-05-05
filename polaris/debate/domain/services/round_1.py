@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutTimeout
 from dataclasses import dataclass
 from typing import Literal
 
@@ -19,7 +20,7 @@ _REQUIRED_AGENTS = frozenset(
 @dataclass(frozen=True)
 class Round1Failure:
     agent: AgentName
-    reason: Literal["invalid", "exception"]
+    reason: Literal["invalid", "exception", "timeout"]
     detail: str
 
 
@@ -45,13 +46,25 @@ class Round1Runner:
         visibility = AgentVisibility(round=1)
 
         def _invoke(agent: BaseAgent):
+            inner = ThreadPoolExecutor(max_workers=1)
+            fut = inner.submit(
+                agent.decide,
+                snapshot=snapshot,
+                visibility=visibility,
+                deadline_s=deadline_s,
+            )
             try:
-                msg = agent.decide(snapshot=snapshot, visibility=visibility, deadline_s=deadline_s)
+                msg = fut.result(timeout=deadline_s)
                 return ("ok", agent.agent_name, msg)
+            except FutTimeout:
+                fut.cancel()
+                return ("timeout", agent.agent_name, f"exceeded {deadline_s}s")
             except AgentMessageInvalidError as exc:
                 return ("invalid", agent.agent_name, str(exc))
             except Exception as exc:
                 return ("exception", agent.agent_name, str(exc))
+            finally:
+                inner.shutdown(wait=False, cancel_futures=True)
 
         with ThreadPoolExecutor(max_workers=3) as ex:
             results = list(ex.map(_invoke, self._agents))
