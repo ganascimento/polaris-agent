@@ -1,3 +1,33 @@
+"""Integration test fixtures.
+
+Available fixtures:
+
+- `integration_db` (session-scoped): creates a tempfile SQLite, runs
+  `alembic upgrade head` against it, returns the URL string. Tears down
+  the file at session end. Use only for read-only access to URL.
+
+- `integration_db_engine` (function-scoped): SQLAlchemy Engine on top of
+  `integration_db`. Disposed at the end of each test.
+
+- `integration_db_session` (function-scoped): Session bound to a
+  connection wrapped in an outer transaction; rolled back at teardown so
+  no DB state leaks across tests.
+
+- `cli_db` (function-scoped): fresh SQLite per test (NOT the
+  session-scoped one) under DATA_DIR=tmp_path; monkeypatches
+  `get_session` in every module that imports it at module-top-level
+  (`cli/`, `bot/`, `llm/`), and resets the budget gate cache. Yields
+  `(engine, fake_get_session_ctx)`. Use this when the test invokes the
+  Typer CliRunner or the bot gateway, since the code under test opens
+  its own session.
+
+The autouse outbound LLM guard lives in the top-level `tests/conftest.py`
+(see `tests/_helpers/network_guard.py`).
+
+Shared helpers live under `tests/_helpers/` (`mock_structured_output`,
+`mock_telegram_send`, `seed_llm_usage`).
+"""
+
 import os
 import tempfile
 from collections.abc import Iterator

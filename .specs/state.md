@@ -145,11 +145,11 @@
 
 | #   | Feature                | Status   | Depende | Use cases | Notes                                                                                                                                                                                             |
 | --- | ---------------------- | -------- | ------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 70  | test_infrastructure    | pendente | 03      | §10, §11  | `conftest.py` + fixture `integration_db` (SQLite efêmero + Alembic) + helpers de mock LLM (`respx` strict mode)                                                                                   |
-| 71  | flow_integration_tests | pendente | 70      | §1-§8     | Pelo menos 1 integration test por fluxo do PRD §9 (8 fluxos)                                                                                                                                      |
-| 72  | debate_test_matrix     | pendente | 70, 65  | §6        | Caminho feliz R1+R2, R3 condicional, `need_info` com pausa/retomada, retomada após restart simulado, agente malformado, timeout, budget gate, snapshot pobre, formatter tentando alterar veredito |
-| 73  | judge_unit_tests       | pendente | 70, 63  | §6        | Pesos, limiares, descarte sem `data_used`, resolução de `conditional`, geração de caveats                                                                                                         |
-| 74  | ci_pipeline            | pendente | 70      | §10, §11  | GitHub Actions / pipeline rodando unit + integration em todo PR                                                                                                                                   |
+| 70  | test_infrastructure    | concluida | 03      | §10, §11  | `conftest.py` + fixture `integration_db` (SQLite efêmero + Alembic) + helpers de mock LLM (`respx` strict mode)                                                                                   |
+| 71  | flow_integration_tests | concluida | 70      | §1-§8     | Pelo menos 1 integration test por fluxo do PRD §9 (8 fluxos) — auditoria documentada em `tests/integration/_flow_coverage.md`                                                                      |
+| 72  | debate_test_matrix     | concluida | 70, 65  | §6        | Matriz M1-M9 documentada em `tests/integration/debate/_matrix_coverage.md`; M7 (budget × debate) era único gap; demais delegam pra testes existentes via `test_matrix.py` |
+| 73  | judge_unit_tests       | concluida | 70, 63  | §6        | 25 testes pré-existentes cobrem 5 eixos do PRD §6.3; auditoria documentada em `tests/unit/debate/_judge_coverage.md`                                                                              |
+| 74  | ci_pipeline            | concluida | 70      | §10, §11  | `.github/workflows/ci.yml` — checkout → setup-python 3.12 → apt poppler → pip install -e .[dev] → ruff check → ruff format --check → pytest -q --maxfail=1                                       |
 
 ---
 

@@ -57,3 +57,7 @@ select = ["E", "F", "I"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = [
+    "slow: tests that take > 5s isolated",
+    "requires_network: tests that need real outbound HTTP (excluded by default in CI)",
+]
