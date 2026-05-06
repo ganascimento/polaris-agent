@@ -1,6 +1,6 @@
 import os
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -102,7 +102,7 @@ def test_restore_from_replaces_db_and_creates_pre_restore(migrated_db):
                 ),
                 {
                     "id": "abc",
-                    "ts": datetime.now(timezone.utc),
+                    "ts": datetime.now(UTC),
                     "role": "test",
                     "prov": LLMProvider.anthropic.value,
                     "model": "claude-sonnet-4-6",
@@ -207,7 +207,7 @@ def test_make_backup_helper_uses_prefix(tmp_path):
     assert path.read_bytes() == b"hello"
     # mtime preserved (copy2)
     assert os.path.exists(path)
-    time.sleep(0)  # noqa: ERA001 — placeholder, mtime check optional
+    time.sleep(0)
 
 
 def test_make_backup_helper_does_not_overwrite_same_second(tmp_path, monkeypatch):

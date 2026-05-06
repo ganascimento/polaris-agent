@@ -6,6 +6,7 @@ from pathlib import Path
 from loguru import logger
 
 from polaris.audio.exceptions import (
+    AudioBackendUnavailableError,
     AudioFileNotFoundError,
     AudioTranscriptionFailedError,
 )
@@ -32,6 +33,11 @@ def transcribe(path: Path, *, language: str | None = None) -> Transcription:
         model = _get_model()
         segments_iter, info = model.transcribe(str(path), language=language, beam_size=5)
         segments = list(segments_iter)
+    except AudioBackendUnavailableError:
+        # Setup/admin issue — let the caller surface a different message than
+        # for a corrupted audio file.
+        logger.error("audio backend unavailable: faster-whisper not installed")
+        raise
     except Exception as exc:
         logger.error("audio transcription failed file={}", path.name)
         raise AudioTranscriptionFailedError(str(path)) from exc
@@ -53,15 +59,17 @@ def transcribe(path: Path, *, language: str | None = None) -> Transcription:
     detected_language = getattr(info, "language", language or "")
     duration_seconds = float(getattr(info, "duration", 0.0) or 0.0)
 
+    text = " ".join(text_parts)
     logger.info(
-        "audio transcribed duration={:.2f}s lang={} confidence={:.2f}",
+        "audio transcribed duration={:.2f}s lang={} confidence={:.2f} text={!r}",
         duration_seconds,
         detected_language,
         confidence,
+        text,
     )
 
     return Transcription(
-        text=" ".join(text_parts),
+        text=text,
         language=detected_language,
         confidence=round(confidence, 4),
         duration_seconds=duration_seconds,

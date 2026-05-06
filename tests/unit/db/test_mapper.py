@@ -69,7 +69,7 @@ class ParentRowModel(_TestBase):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     title: Mapped[str] = mapped_column(String(80), nullable=False)
-    children: Mapped[list["ChildRowModel"]] = relationship(
+    children: Mapped[list[ChildRowModel]] = relationship(
         back_populates="parent", cascade="all, delete-orphan"
     )
 

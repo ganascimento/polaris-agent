@@ -18,8 +18,8 @@ def cli_db_env(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
     monkeypatch.setenv("LLM_API_KEY", "x")
     # Avoid loguru creating files via configure_logging
-    monkeypatch.setattr("polaris.observability.configure_logging", lambda: None)
-    monkeypatch.setattr("polaris.observability.logging.configure_logging", lambda: None)
+    monkeypatch.setattr("polaris.observability.configure_logging", lambda **kw: None)
+    monkeypatch.setattr("polaris.observability.logging.configure_logging", lambda **kw: None)
     get_settings.cache_clear()
 
     db_path = tmp_path / "polaris.sqlite"

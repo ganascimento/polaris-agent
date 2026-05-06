@@ -5,21 +5,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from polaris.classification.taxonomy import coerce_category
-from polaris.db.enums import ExpenseKind, SubscriptionSubcategory
+from polaris.db.enums import ExpenseKind, SubscriptionSubcategory, TransactionCategory
 
 _MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
-
-
-def _validate_category_str(value: str) -> str:
-    coerce_category(value)
-    return value
-
-
-def _validate_optional_category(value: str | None) -> str | None:
-    if value is None:
-        return value
-    return _validate_category_str(value)
 
 
 def _validate_reference_month(value: str | None) -> str | None:
@@ -49,10 +37,9 @@ class ListExpensesInput(BaseModel):
     reference_month: str | None = None
     paid_only: bool = False
     unpaid_only: bool = False
-    category: str | None = None
+    category: TransactionCategory | None = None
 
     _v_ref = field_validator("reference_month")(lambda v: _validate_reference_month(v))
-    _v_cat = field_validator("category")(lambda v: _validate_optional_category(v))
 
     @model_validator(mode="after")
     def _check_mutex(self) -> "ListExpensesInput":
@@ -102,13 +89,12 @@ class AddExpenseTemplateInput(BaseModel):
     description: str
     default_value: Decimal = Field(gt=0, decimal_places=2)
     due_day: int = Field(ge=1, le=31)
-    category: str
+    category: TransactionCategory
     kind: ExpenseKind = ExpenseKind.recurring
     subscription_subcategory: SubscriptionSubcategory | None = None
     commitment_id: str | None = None
 
     _v_desc = field_validator("description")(lambda v: _validate_description(v))
-    _v_cat = field_validator("category")(lambda v: _validate_category_str(v))
 
     @model_validator(mode="after")
     def _check_long_term_requires_commitment(self) -> "AddExpenseTemplateInput":
@@ -124,10 +110,9 @@ class UpdateExpenseTemplateInput(BaseModel):
     description: str | None = None
     new_default_value: Decimal | None = Field(default=None, gt=0, decimal_places=2)
     new_due_day: int | None = Field(default=None, ge=1, le=31)
-    new_category: str | None = None
+    new_category: TransactionCategory | None = None
 
     _v_desc = field_validator("description")(lambda v: _validate_optional_description(v))
-    _v_cat = field_validator("new_category")(lambda v: _validate_optional_category(v))
 
     @model_validator(mode="after")
     def _check_identifier_and_field(self) -> "UpdateExpenseTemplateInput":
@@ -166,10 +151,9 @@ class AddOneShotExpenseInput(BaseModel):
     description: str
     value: Decimal = Field(gt=0, decimal_places=2)
     due_date: date
-    category: str
+    category: TransactionCategory
 
     _v_desc = field_validator("description")(lambda v: _validate_description(v))
-    _v_cat = field_validator("category")(lambda v: _validate_category_str(v))
 
 
 class ListExpenseTemplatesInput(BaseModel):
@@ -199,13 +183,11 @@ class GetTransactionsInput(BaseModel):
 
     date_from: date | None = None
     date_to: date | None = None
-    category: str | None = None
+    category: TransactionCategory | None = None
     min_value: Decimal | None = Field(default=None, ge=0, decimal_places=2)
     max_value: Decimal | None = Field(default=None, ge=0, decimal_places=2)
     limit: int = Field(default=50, ge=1, le=200)
     offset: int = Field(default=0, ge=0)
-
-    _v_cat = field_validator("category")(lambda v: _validate_optional_category(v))
 
     @model_validator(mode="after")
     def _check_dates_and_values(self) -> "GetTransactionsInput":
@@ -255,10 +237,8 @@ class CorrectTransactionCategoryInput(BaseModel):
 
     source_type: Literal["bank_transaction", "credit_card_invoice_line", "fixed_expense_entry"]
     record_id: str
-    new_category: str
+    new_category: TransactionCategory
     propagate_to_template: bool = True
-
-    _v_cat = field_validator("new_category")(lambda v: _validate_category_str(v))
 
     @field_validator("record_id")
     @classmethod

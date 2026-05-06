@@ -246,14 +246,6 @@ def _pending_refute_check(
     return tuple(sorted(pending, key=lambda a: a.value))
 
 
-def _expected_agents_per_round(
-    r1: tuple[AgentMessage, ...],
-    r2: tuple[AgentMessage, ...],
-    r3: tuple[AgentMessage, ...],
-) -> tuple[set[AgentName], set[AgentName], set[AgentName]]:
-    return ({m.agent for m in r1}, {m.agent for m in r2}, {m.agent for m in r3})
-
-
 class DeterministicJudge:
     def __init__(self, thresholds: JudgeThresholds | None = None) -> None:
         self._t = thresholds or JudgeThresholds()

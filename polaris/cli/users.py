@@ -13,17 +13,26 @@ users_app = typer.Typer(
 @users_app.command("list")
 def users_list() -> None:
     """List authorized Telegram users."""
+    from rich.table import Table
+
+    from polaris.cli._console import console, warning
+
     with get_session() as session:
         rows = AuthorizedUserService(session).list_all()
     if not rows:
-        typer.echo("no authorized users in DB")
+        warning("no authorized users in DB")
         return
+    table = Table(title="Authorized users", title_style="bold cyan", title_justify="left")
+    table.add_column("telegram_user_id", style="cyan", no_wrap=True)
+    table.add_column("label")
+    table.add_column("created_at", style="dim")
     for row in rows:
-        label = row.label or "-"
-        typer.echo(
-            f"telegram_user_id={row.telegram_user_id} label={label} "
-            f"created_at={row.created_at.isoformat()}"
+        table.add_row(
+            str(row.telegram_user_id),
+            row.label or "[dim]-[/dim]",
+            row.created_at.isoformat(timespec="seconds"),
         )
+    console.print(table)
 
 
 @users_app.command("add")
@@ -32,11 +41,13 @@ def users_add(
     label: str | None = typer.Option(None, "--label", help="Optional label (e.g., device name)."),
 ) -> None:
     """Authorize a Telegram user id."""
+    from polaris.cli._console import success
+
     with get_session() as session:
         AuthorizedUserService(session).add(telegram_user_id, label)
         session.commit()
     suffix = f" ({label})" if label else ""
-    typer.echo(f"authorized telegram_user_id={telegram_user_id}{suffix}")
+    success(f"authorized telegram_user_id={telegram_user_id}{suffix}")
 
 
 @users_app.command("remove")
@@ -44,10 +55,12 @@ def users_remove(
     telegram_user_id: int = typer.Argument(..., help="Telegram user id (numeric)."),
 ) -> None:
     """Revoke authorization for a Telegram user id."""
+    from polaris.cli._console import success, warning
+
     with get_session() as session:
         removed = AuthorizedUserService(session).remove(telegram_user_id)
         session.commit()
     if removed:
-        typer.echo(f"removed telegram_user_id={telegram_user_id}")
+        success(f"removed telegram_user_id={telegram_user_id}")
     else:
-        typer.echo(f"telegram_user_id={telegram_user_id} was not authorized")
+        warning(f"telegram_user_id={telegram_user_id} was not authorized")

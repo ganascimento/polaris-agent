@@ -36,7 +36,7 @@ def _resolve_update_columns(
 ) -> list[str]:
     if update_columns is not None:
         return list(update_columns)
-    return [col for col in rows[0].keys() if col not in conflict_columns]
+    return [col for col in rows[0] if col not in conflict_columns]
 
 
 def _validate_columns(

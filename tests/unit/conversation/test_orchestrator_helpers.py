@@ -18,6 +18,12 @@ def test_build_system_prompt_includes_locale():
     assert "route_to_<group>" in prompt
 
 
+def test_build_system_prompt_includes_today_preamble():
+    fixed = datetime(2026, 5, 6, tzinfo=UTC)
+    prompt = build_system_prompt("pt-BR", [], now=fixed)
+    assert "Current date: 2026-05-06" in prompt
+
+
 def test_build_system_prompt_omits_recent_when_empty():
     prompt = build_system_prompt("pt-BR", [])
     assert "Recent conversation" not in prompt
@@ -41,6 +47,25 @@ def test_build_system_prompt_truncates_to_last_10():
     # Last 10 should
     assert "user: u5" in prompt
     assert "user: u14" in prompt
+
+
+def test_build_system_prompt_advertises_file_and_audio_capabilities():
+    # Without these, the LLM answers "I can't read files" to capability questions.
+    prompt = build_system_prompt("pt-BR", [])
+    for marker in (
+        "Fixed-expense spreadsheet",
+        "Credit-card invoice",
+        "Bank statement",
+        "Voice messages",
+        "do not say you cannot read files",
+    ):
+        assert marker in prompt, f"missing capability marker: {marker!r}"
+
+
+def test_build_system_prompt_describes_each_tool_group():
+    prompt = build_system_prompt("pt-BR", [])
+    for group in ("expenses", "cards", "forecasts", "alerts", "analysis", "system"):
+        assert f"- {group}" in prompt, f"missing group description: {group!r}"
 
 
 def test_render_tool_failed_uses_t_for_locale():

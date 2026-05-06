@@ -1,6 +1,6 @@
 import dataclasses
 import io
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock
 from uuid import uuid4
@@ -52,8 +52,8 @@ def _set_loaded(
     loaded_at: datetime | None = None,
 ) -> None:
     gate._spend = spend
-    gate._month = month or datetime.now(timezone.utc).date().replace(day=1)
-    gate._loaded_at = loaded_at or datetime.now(timezone.utc)
+    gate._month = month or datetime.now(UTC).date().replace(day=1)
+    gate._loaded_at = loaded_at or datetime.now(UTC)
 
 
 def test_check_or_raise_no_op_when_budget_zero(monkeypatch, log_sink):
@@ -151,7 +151,7 @@ def test_refresh_on_ttl_expired(monkeypatch):
     _set_loaded(
         gate,
         Decimal("1"),
-        loaded_at=datetime.now(timezone.utc) - timedelta(hours=2),
+        loaded_at=datetime.now(UTC) - timedelta(hours=2),
     )
     spy = MagicMock()
     gate._refresh_from_db = spy  # type: ignore[method-assign]
@@ -168,7 +168,7 @@ def test_no_refresh_within_ttl(monkeypatch):
     _set_loaded(
         gate,
         Decimal("1"),
-        loaded_at=datetime.now(timezone.utc) - timedelta(minutes=30),
+        loaded_at=datetime.now(UTC) - timedelta(minutes=30),
     )
     spy = MagicMock()
     gate._refresh_from_db = spy  # type: ignore[method-assign]
@@ -200,7 +200,7 @@ def test_refresh_failure_keeps_old_values(monkeypatch, log_sink):
     _set_loaded(
         gate,
         Decimal("3"),
-        loaded_at=datetime.now(timezone.utc) - timedelta(hours=2),
+        loaded_at=datetime.now(UTC) - timedelta(hours=2),
     )
     original_loaded_at = gate._loaded_at
 
@@ -320,3 +320,66 @@ def test_callback_on_llm_error_does_not_record():
     handler = BudgetGateCallbackHandler(gate=gate)
     handler.on_llm_error(RuntimeError("x"), run_id=uuid4(), metadata={})
     spy.assert_not_called()
+
+
+def test_callback_on_llm_end_reuses_metadata_captured_at_start(monkeypatch):
+    """LangChain only passes `metadata` to on_*_start, not on_llm_end.
+    Regression: end hook must reuse what start stored, otherwise the gate
+    cache never increments and the budget is silently bypassed.
+    """
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake")
+    monkeypatch.setenv("LLM_API_KEY", "fake")
+    get_settings.cache_clear()
+
+    gate = BudgetGate()
+    record_spy = MagicMock()
+    gate.record = record_spy  # type: ignore[method-assign]
+    monkeypatch.setattr(
+        "polaris.llm.budget.cost_estimate", MagicMock(return_value=Decimal("0.7"))
+    )
+
+    handler = BudgetGateCallbackHandler(gate=gate)
+    rid = uuid4()
+    md = {
+        "function_role": "orchestrator",
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+    }
+    handler.on_llm_start({}, [], run_id=rid, metadata=md)
+    result = LLMResult(
+        generations=[[Generation(text="x")]],
+        llm_output={"token_usage": {"prompt_tokens": 50, "completion_tokens": 10}},
+    )
+    handler.on_llm_end(result, run_id=rid)  # no metadata kwarg
+    record_spy.assert_called_once_with(Decimal("0.7"))
+
+
+def test_callback_on_chat_model_start_captures_metadata(monkeypatch):
+    """Chat models dispatch on_chat_model_start, not on_llm_start. Regression:
+    without this hook the gate sees no metadata and silently drops the record.
+    """
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake")
+    monkeypatch.setenv("LLM_API_KEY", "fake")
+    get_settings.cache_clear()
+
+    gate = BudgetGate()
+    record_spy = MagicMock()
+    gate.record = record_spy  # type: ignore[method-assign]
+    monkeypatch.setattr(
+        "polaris.llm.budget.cost_estimate", MagicMock(return_value=Decimal("0.3"))
+    )
+
+    handler = BudgetGateCallbackHandler(gate=gate)
+    rid = uuid4()
+    md = {
+        "function_role": "agent_quality_of_life",
+        "provider": "anthropic",
+        "model": "claude-sonnet-4-6",
+    }
+    handler.on_chat_model_start({}, [], run_id=rid, metadata=md)
+    result = LLMResult(
+        generations=[[Generation(text="x")]],
+        llm_output={"token_usage": {"prompt_tokens": 80, "completion_tokens": 40}},
+    )
+    handler.on_llm_end(result, run_id=rid)
+    record_spy.assert_called_once_with(Decimal("0.3"))

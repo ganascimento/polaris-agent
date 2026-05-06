@@ -4,9 +4,9 @@ from polaris.i18n.service import LocaleConfigService
 from polaris.i18n.translator import SUPPORTED_LOCALES, t
 
 __all__ = [
+    "SUPPORTED_LOCALES",
     "LocaleConfig",
     "LocaleConfigRepository",
     "LocaleConfigService",
-    "SUPPORTED_LOCALES",
     "t",
 ]

@@ -505,6 +505,136 @@ def test_list_expense_templates_includes_inactive_when_requested(cli_db):
     assert result.data["total_count"] == 2
 
 
+def test_list_expenses_empty_with_templates_includes_hint(cli_db):
+    """When the user asks for "fixed expenses" right after importing the
+    spreadsheet, the monthly job hasn't materialised entries yet for the
+    current month. The empty result must carry a hint pointing the LLM at
+    list_expense_templates so the user doesn't see "I didn't find anything".
+    """
+    _add_expense_template(
+        AddExpenseTemplateInput.model_construct(
+            description="Aluguel",
+            default_value=Decimal("1500.00"),
+            due_day=5,
+            category="housing",
+            kind=ExpenseKind.recurring,
+            subscription_subcategory=None,
+            commitment_id=None,
+        )
+    )
+
+    result = _list_expenses(ListExpensesInput.model_construct())
+    assert result.ok
+    assert result.data["total_count"] == 0
+    assert "hint" in result.data
+    assert "list_expense_templates" in result.data["hint"]
+
+
+def test_list_expenses_empty_without_templates_omits_hint(cli_db):
+    """No templates → no hint. Avoids noise when the DB is genuinely empty."""
+    result = _list_expenses(ListExpensesInput.model_construct())
+    assert result.ok
+    assert result.data["total_count"] == 0
+    assert "hint" not in result.data
+
+
+def test_update_then_list_template_round_trip_keeps_template_active(cli_db):
+    """Regression: user reported that after updating a template's due_day via
+    chat, asking for the master list returned empty. The template must remain
+    active (not disabled) and `list_expense_templates` must return it with
+    the updated field.
+    """
+    _add_expense_template(
+        AddExpenseTemplateInput.model_construct(
+            description="Escola Theo",
+            default_value=Decimal("1860.00"),
+            due_day=1,
+            category="education",
+            kind=ExpenseKind.recurring,
+            subscription_subcategory=None,
+            commitment_id=None,
+        )
+    )
+
+    update_result = _update_expense_template(
+        UpdateExpenseTemplateInput.model_construct(
+            template_id=None,
+            description="Escola Theo",
+            new_default_value=None,
+            new_due_day=15,
+            new_category=None,
+        )
+    )
+    assert update_result.ok, update_result.error
+    assert update_result.data["due_day"] == 15
+
+    list_result = _list_expense_templates(ListExpenseTemplatesInput())
+    assert list_result.ok
+    descriptions = [t["description"] for t in list_result.data["templates"]]
+    assert "Escola Theo" in descriptions, (
+        f"updated template missing from list_expense_templates: {descriptions}"
+    )
+    matched = next(t for t in list_result.data["templates"] if t["description"] == "Escola Theo")
+    assert matched["due_day"] == 15
+    assert matched["active"] is True
+
+
+def test_full_chat_flow_import_update_list_templates(cli_db):
+    """End-to-end of the bug report:
+    1. user uploads spreadsheet (templates created)
+    2. user asks bot to update one (e.g. set due_day)
+    3. user asks bot to list fixed expenses (master list)
+
+    All three steps preserve every active template — only the updated field
+    changes. The list MUST contain every template the spreadsheet brought in.
+    """
+    descriptions = [
+        ("Condominio", Decimal("688.00"), 1, "housing"),
+        ("Escola Theo", Decimal("1860.00"), 1, "education"),
+        ("Internet", Decimal("160.00"), 1, "housing"),
+        ("Agua", Decimal("289.32"), 1, "housing"),
+        ("Luz", Decimal("636.00"), 1, "housing"),
+    ]
+    for desc, value, due_day, category in descriptions:
+        result = _add_expense_template(
+            AddExpenseTemplateInput.model_construct(
+                description=desc,
+                default_value=value,
+                due_day=due_day,
+                category=category,
+                kind=ExpenseKind.recurring,
+                subscription_subcategory=None,
+                commitment_id=None,
+            )
+        )
+        assert result.ok, f"setup failed for {desc}: {result.error}"
+
+    # Step 2: chat update — "atualiza o vencimento da Escola Theo pra dia 15"
+    upd = _update_expense_template(
+        UpdateExpenseTemplateInput.model_construct(
+            template_id=None,
+            description="Escola Theo",
+            new_default_value=None,
+            new_due_day=15,
+            new_category=None,
+        )
+    )
+    assert upd.ok
+
+    # Step 3: chat list — "lista meus gastos fixos"
+    listing = _list_expense_templates(ListExpenseTemplatesInput())
+    assert listing.ok
+    assert listing.data["total_count"] == 5, (
+        f"expected 5 active templates, got {listing.data['total_count']}: "
+        f"{[t['description'] for t in listing.data['templates']]}"
+    )
+    by_desc = {t["description"]: t for t in listing.data["templates"]}
+    assert by_desc["Escola Theo"]["due_day"] == 15
+    # All other templates kept untouched
+    assert by_desc["Condominio"]["due_day"] == 1
+    assert by_desc["Agua"]["default_value"] == "289.32"
+
+
 # ---------------------------------------------------------------------------
 # get_expense_history
 # ---------------------------------------------------------------------------

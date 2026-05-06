@@ -27,7 +27,7 @@ def start() -> None:
 
     # Side-effect import populates _REGISTERED_JOBS for jobs that haven't
     # been touched yet in this process.
-    import polaris.scheduler.jobs  # noqa: F401, PLC0415
+    import polaris.scheduler.jobs  # noqa: F401
 
     tz = ZoneInfo(get_settings().timezone)
     _SCHEDULER = BackgroundScheduler(timezone=tz)

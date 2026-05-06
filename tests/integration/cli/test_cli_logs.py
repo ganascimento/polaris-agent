@@ -14,8 +14,8 @@ def cli_env(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "x")
     # Root callback runs configure_logging() which would create the log file
     # via loguru's file sink — making the "missing file" branch unreachable.
-    monkeypatch.setattr("polaris.observability.configure_logging", lambda: None)
-    monkeypatch.setattr("polaris.observability.logging.configure_logging", lambda: None)
+    monkeypatch.setattr("polaris.observability.configure_logging", lambda **kw: None)
+    monkeypatch.setattr("polaris.observability.logging.configure_logging", lambda **kw: None)
     get_settings.cache_clear()
     yield tmp_path
     get_settings.cache_clear()

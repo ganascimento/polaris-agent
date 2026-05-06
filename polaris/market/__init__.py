@@ -10,8 +10,8 @@ from polaris.market.service import MarketRateService
 
 __all__ = [
     "DEFAULT_VALUES",
-    "InvalidMarketRateValueError",
     "KNOWN_KEYS",
+    "InvalidMarketRateValueError",
     "MarketRate",
     "MarketRateMapper",
     "MarketRateRepository",

@@ -6,7 +6,7 @@ from loguru import logger
 from polaris.config import get_settings
 from polaris.db.maintenance import _alembic_config, _make_backup, _rotate_backups
 
-__all__ = ["run_startup_migrations", "_rotate_backups", "command"]
+__all__ = ["_rotate_backups", "command", "run_startup_migrations"]
 
 
 def run_startup_migrations() -> None:

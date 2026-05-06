@@ -1,3 +1,4 @@
+from datetime import UTC
 from unittest.mock import MagicMock
 
 import pytest
@@ -68,7 +69,7 @@ def test_get_llm_gemini_returns_chat_gemini(integration_db_session):
 
 
 def test_get_llm_uses_config_service_load_or_default(integration_db_session, monkeypatch):
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from polaris.llm.domain.llm_config import LLMConfig
 
@@ -77,7 +78,7 @@ def test_get_llm_uses_config_service_load_or_default(integration_db_session, mon
         provider=LLMProvider.anthropic,
         model="claude-sonnet-4-6",
         api_key="sk-ant-mock",
-        updated_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(UTC),
     )
     spy = MagicMock(return_value=fake_cfg)
 
@@ -148,7 +149,7 @@ def test_get_llm_without_session_persists_bootstrap_config(cli_db, monkeypatch):
 
 
 def test_get_llm_unsupported_provider_raises(integration_db_session, monkeypatch):
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from polaris.llm.domain.llm_config import LLMConfig
 
@@ -159,7 +160,7 @@ def test_get_llm_unsupported_provider_raises(integration_db_session, monkeypatch
     fake_cfg.provider = fake_provider
     fake_cfg.model = "x"
     fake_cfg.api_key = "y"
-    fake_cfg.updated_at = datetime.now(timezone.utc)
+    fake_cfg.updated_at = datetime.now(UTC)
     fake_cfg.id = 1
 
     class FakeService:

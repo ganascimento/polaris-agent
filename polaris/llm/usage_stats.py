@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -20,7 +20,7 @@ def _fmt_cost(value: Any) -> str:
 
 def _parse_month(reference_month: str | None) -> date:
     if reference_month is None:
-        now = datetime.now(timezone.utc).date()
+        now = datetime.now(UTC).date()
         return now.replace(day=1)
     y, m = reference_month.split("-")
     return date(int(y), int(m), 1)
@@ -35,8 +35,8 @@ def _next_month(month: date) -> date:
 def aggregate_for_month(session: Session, reference_month: str | None = None) -> dict[str, Any]:
     month = _parse_month(reference_month)
     end_month = _next_month(month)
-    start = datetime(month.year, month.month, 1, tzinfo=timezone.utc)
-    end = datetime(end_month.year, end_month.month, 1, tzinfo=timezone.utc)
+    start = datetime(month.year, month.month, 1, tzinfo=UTC)
+    end = datetime(end_month.year, end_month.month, 1, tzinfo=UTC)
 
     base_filter = (
         LLMUsageModel.timestamp >= start,
@@ -116,8 +116,8 @@ def recent_errors(
     if reference_month is not None:
         month = _parse_month(reference_month)
         end_month = _next_month(month)
-        start = datetime(month.year, month.month, 1, tzinfo=timezone.utc)
-        end = datetime(end_month.year, end_month.month, 1, tzinfo=timezone.utc)
+        start = datetime(month.year, month.month, 1, tzinfo=UTC)
+        end = datetime(end_month.year, end_month.month, 1, tzinfo=UTC)
         stmt = stmt.where(LLMUsageModel.timestamp >= start, LLMUsageModel.timestamp < end)
     stmt = stmt.order_by(LLMUsageModel.timestamp.desc()).limit(limit)
     result: list[dict] = []

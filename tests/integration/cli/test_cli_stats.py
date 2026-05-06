@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock
 
@@ -23,7 +23,7 @@ def _seed(
 ):
     session.add(
         LLMUsageModel(
-            timestamp=ts or datetime.now(timezone.utc),
+            timestamp=ts or datetime.now(UTC),
             function_role=role,
             provider=LLMProvider.anthropic,
             model=model,
@@ -70,7 +70,7 @@ def test_stats_default_with_data_shows_top_5(cli_db):
         for role, c in costs.items():
             s.add(
                 LLMUsageModel(
-                    timestamp=datetime.now(timezone.utc),
+                    timestamp=datetime.now(UTC),
                     function_role=role,
                     provider=LLMProvider.anthropic,
                     model="claude-sonnet-4-6",
@@ -94,7 +94,8 @@ def test_stats_default_with_data_shows_top_5(cli_db):
     assert "parser_statement" in output
     assert "i18n_formatter" not in output
     # ordering: conservative > qol > inv > invoice > statement
-    pos = lambda needle: output.index(needle)  # noqa: E731
+    def pos(needle: str) -> int:
+        return output.index(needle)
     assert (
         pos("agent_conservative")
         < pos("agent_qol")
@@ -114,7 +115,7 @@ def test_stats_month_invalid_format_exits_2(cli_db):
 def test_stats_month_specific_month_isolates_window(cli_db):
     _, fake_get_session = cli_db
     _clean(fake_get_session)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     in_month = now.replace(day=15)
     other_month = (now.replace(day=1) - timedelta(days=1)).replace(day=15)
     with fake_get_session() as s:
@@ -216,7 +217,7 @@ def test_stats_budget_disabled_when_zero(cli_db, monkeypatch):
 def test_stats_errors_default_limit_20(cli_db):
     _, fake_get_session = cli_db
     _clean(fake_get_session)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with fake_get_session() as s:
         for i in range(25):
             _seed(s, role=f"r{i}", error=f"err{i}", ts=now - timedelta(seconds=i))
@@ -231,7 +232,7 @@ def test_stats_errors_default_limit_20(cli_db):
 def test_stats_errors_with_limit_5(cli_db):
     _, fake_get_session = cli_db
     _clean(fake_get_session)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with fake_get_session() as s:
         for i in range(10):
             _seed(s, role=f"r{i}", error=f"err{i}", ts=now - timedelta(seconds=i))
@@ -257,7 +258,7 @@ def test_stats_errors_invalid_limit_too_high_exits_nonzero(cli_db):
 def test_stats_errors_with_month_filter(cli_db):
     _, fake_get_session = cli_db
     _clean(fake_get_session)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     in_month = now.replace(day=15)
     last_month = (now.replace(day=1) - timedelta(days=1)).replace(day=15)
     with fake_get_session() as s:

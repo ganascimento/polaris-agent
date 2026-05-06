@@ -12,7 +12,8 @@ from polaris.config import get_settings
 
 
 @pytest.fixture(autouse=True)
-def _reset_settings_cache():
+def _reset_settings_cache(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
@@ -77,9 +78,9 @@ def test_application_builder_uses_token_from_settings(monkeypatch):
 
 
 def test_register_handlers_adds_document_callback_and_text_handlers(monkeypatch):
-    """Feature 25 adds Document + CallbackQuery handlers ahead of the legacy
-    text handler (now scoped to TEXT & ~COMMAND)."""
-    from telegram.ext import CallbackQueryHandler
+    """Registers /start command + Document + CallbackQuery + Voice/Audio +
+    Text-without-command handlers, in that priority order."""
+    from telegram.ext import CallbackQueryHandler, CommandHandler
 
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake-token-456")
     monkeypatch.setenv("LLM_API_KEY", "fake")
@@ -90,11 +91,12 @@ def test_register_handlers_adds_document_callback_and_text_handlers(monkeypatch)
 
     assert list(application.handlers.keys()) == [0]
     group = application.handlers[0]
-    assert len(group) == 4
-    assert isinstance(group[0], MessageHandler)
-    assert isinstance(group[1], CallbackQueryHandler)
-    assert isinstance(group[2], MessageHandler)
+    assert len(group) == 5
+    assert isinstance(group[0], CommandHandler)
+    assert isinstance(group[1], MessageHandler)
+    assert isinstance(group[2], CallbackQueryHandler)
     assert isinstance(group[3], MessageHandler)
+    assert isinstance(group[4], MessageHandler)
     assert filters is not None  # keep import alive
 
 

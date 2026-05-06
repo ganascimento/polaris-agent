@@ -199,6 +199,44 @@ def test_callback_persist_failure_does_not_raise(monkeypatch, log_sink):
     assert "failed to persist llm_usage" in log_sink.getvalue()
 
 
+def test_on_llm_end_reuses_metadata_captured_at_start(patch_session):
+    """LangChain only passes `metadata` to on_*_start, not on_llm_end.
+    Regression: end hook must reuse what start stored, otherwise every
+    record is dropped (silent zero in `polaris stats`).
+    """
+    from sqlalchemy.orm import Session
+
+    handler = UsageCallbackHandler()
+    rid = uuid4()
+    handler.on_llm_start({}, [], run_id=rid, metadata=_meta())
+    handler.on_llm_end(_llm_result(), run_id=rid)  # no metadata kwarg
+
+    with Session(bind=patch_session) as s:
+        rows = s.execute(select(LLMUsageModel)).scalars().all()
+    assert len(rows) == 1
+    assert rows[0].function_role == "orchestrator"
+    assert rows[0].input_tokens == 100
+
+
+def test_on_chat_model_start_captures_metadata(patch_session):
+    """ChatOpenAI/ChatAnthropic dispatch on_chat_model_start, not on_llm_start.
+    Regression: without this hook, no metadata is captured and the end record
+    is dropped.
+    """
+    from sqlalchemy.orm import Session
+
+    handler = UsageCallbackHandler()
+    rid = uuid4()
+    handler.on_chat_model_start({}, [], run_id=rid, metadata=_meta("agent_conservative"))
+    handler.on_llm_end(_llm_result(80, 40), run_id=rid)  # no metadata kwarg
+
+    with Session(bind=patch_session) as s:
+        row = s.execute(select(LLMUsageModel)).scalar_one()
+    assert row.function_role == "agent_conservative"
+    assert row.input_tokens == 80
+    assert row.output_tokens == 40
+
+
 def test_callback_concurrent_run_ids_isolated(patch_session):
     from sqlalchemy.orm import Session
 

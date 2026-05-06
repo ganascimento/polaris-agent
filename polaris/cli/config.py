@@ -47,31 +47,41 @@ def config_show() -> None:
 
     snapshot = get_budget_gate().snapshot()
 
-    typer.echo("[LLM]")
-    typer.echo(f"provider: {llm_config.provider.value}")
-    typer.echo(f"model: {llm_config.model}")
-    typer.echo(f"api_key: {_api_key_status(llm_config.api_key)}")
-    typer.echo(f"pricing: {pricing}")
-    typer.echo("")
-    typer.echo("[Locale & I18N]")
-    typer.echo(f"locale: {settings.locale}")
-    typer.echo("")
-    typer.echo("[Storage]")
-    typer.echo(f"data_dir: {settings.data_dir}")
-    typer.echo(f"timezone: {settings.timezone}")
-    typer.echo("")
-    typer.echo("[Logging]")
-    typer.echo(f"level: {settings.log_level}")
-    typer.echo("")
-    typer.echo("[Budget]")
-    typer.echo(f"monthly_budget_usd: {settings.llm_monthly_budget_usd}")
-    typer.echo(f"current_spend: {snapshot.current_spend}")
-    typer.echo(f"cache_age_seconds: {snapshot.cache_age_seconds}")
-    typer.echo("")
-    typer.echo("[Auth]")
-    typer.echo(f"source: {source} ({len(ids)} entries)")
-    if sample:
-        typer.echo(f"sample: {sample}")
-    typer.echo("")
-    typer.echo("[STT]")
-    typer.echo(f"model_size: {settings.stt_model_size}")
+    from polaris.cli._console import console, section, status_badge
+
+    auth_label = f"{source} ({len(ids)} entries)"
+    sections = [
+        (
+            "LLM",
+            [
+                ("provider", llm_config.provider.value),
+                ("model", llm_config.model),
+                ("api_key", status_badge(_api_key_status(llm_config.api_key))),
+                ("pricing", status_badge(pricing)),
+            ],
+        ),
+        ("Locale & I18N", [("locale", settings.locale)]),
+        (
+            "Storage",
+            [("data_dir", str(settings.data_dir)), ("timezone", settings.timezone)],
+        ),
+        ("Logging", [("level", settings.log_level)]),
+        (
+            "Budget",
+            [
+                ("monthly_budget_usd", str(settings.llm_monthly_budget_usd)),
+                ("current_spend", str(snapshot.current_spend)),
+                ("cache_age_seconds", str(snapshot.cache_age_seconds)),
+            ],
+        ),
+        (
+            "Auth",
+            [("source", status_badge(auth_label))]
+            + ([("sample", sample)] if sample else []),
+        ),
+        ("STT", [("model_size", settings.stt_model_size)]),
+    ]
+    for idx, (title, rows) in enumerate(sections):
+        if idx > 0:
+            console.print()
+        section(title, rows)

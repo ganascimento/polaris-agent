@@ -13,6 +13,7 @@ once the user confirms — we don't apply anything before consent.
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 from loguru import logger
@@ -27,6 +28,7 @@ from polaris.bot.handlers._messages import (
     unknown_file,
 )
 from polaris.bot.handlers._payload import encode_pending_state, new_token
+from polaris.bot.handlers._typing import typing_indicator
 from polaris.bot.handlers.inline_keyboard import confirm_classification_keyboard
 from polaris.config import get_settings
 from polaris.conversation import set_state
@@ -185,25 +187,30 @@ async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     tmp_dir = Path(settings.data_dir) / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     tmp_path = tmp_dir / f"{token}{Path(doc.file_name or '').suffix}"
-    try:
-        await file.download_to_drive(custom_path=str(tmp_path))
-        persisted = _persist_upload(
-            src_path=tmp_path,
+    async with typing_indicator(update.effective_chat):
+        try:
+            await file.download_to_drive(custom_path=str(tmp_path))
+            persisted = _persist_upload(
+                src_path=tmp_path,
+                telegram_user_id=user.id,
+                token=token,
+                original_name=doc.file_name,
+            )
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink()
+
+        # `classify_and_save_state` is sync (LLM HTTP call + DB writes).
+        # Run it in a thread so the typing indicator's refresh task keeps
+        # firing on the event loop instead of being starved.
+        reply, category = await asyncio.to_thread(
+            classify_and_save_state,
+            persisted_path=persisted,
             telegram_user_id=user.id,
             token=token,
             original_name=doc.file_name,
+            mime_type=doc.mime_type,
         )
-    finally:
-        if tmp_path.exists():
-            tmp_path.unlink()
-
-    reply, category = classify_and_save_state(
-        persisted_path=persisted,
-        telegram_user_id=user.id,
-        token=token,
-        original_name=doc.file_name,
-        mime_type=doc.mime_type,
-    )
     if category is None:
         await message.reply_text(reply)
         return

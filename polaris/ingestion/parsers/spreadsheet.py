@@ -70,7 +70,7 @@ def _validate_row(
         }
 
     try:
-        dd = int(getattr(row, "due_day"))
+        dd = int(row.due_day)
     except (TypeError, ValueError):
         return None, {
             "raw_row": raw_row,
@@ -84,7 +84,7 @@ def _validate_row(
             "field": "due_day",
         }
 
-    coerced = coerce_decimal(getattr(row, "value"))
+    coerced = coerce_decimal(row.value)
     if coerced is None or coerced <= 0:
         return None, {
             "raw_row": raw_row,

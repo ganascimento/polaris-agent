@@ -27,10 +27,6 @@ def confirm_classification(*, category: str) -> str:
     return t("bot.confirm_classification", category=category)
 
 
-def confirm_parse(*, summary: str) -> str:
-    return t("bot.confirm_parse", summary=summary)
-
-
 def canceled() -> str:
     return t("bot.canceled")
 

@@ -45,7 +45,7 @@ class DebateOrchestrator:
             future = executor.submit(self._run_inner, debate_id)
             try:
                 return future.result(timeout=self._timeouts.global_deadline_s)
-            except FutTimeout:
+            except FutTimeout as exc:
                 future.cancel()
                 elapsed = time.perf_counter() - start
                 self._mark_abandoned(debate_id)
@@ -58,7 +58,7 @@ class DebateOrchestrator:
                     elapsed_s=elapsed,
                     deadline_s=self._timeouts.global_deadline_s,
                     last_node=None,
-                )
+                ) from exc
         finally:
             executor.shutdown(wait=False, cancel_futures=True)
 
@@ -84,5 +84,5 @@ class DebateOrchestrator:
                 debate.status = DebateStatus.abandoned
                 repo.save(debate)
                 session.commit()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.warning("failed to mark debate {} as abandoned: {}", debate_id, exc)

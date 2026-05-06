@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
@@ -24,7 +24,7 @@ class LLMConfigService:
             provider=provider,
             model=default_model_for(provider),
             api_key=settings.llm_api_key,
-            updated_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(UTC),
         )
         return self._repo.save(bootstrap)
 
@@ -35,6 +35,6 @@ class LLMConfigService:
                 provider=provider,
                 model=model,
                 api_key=api_key,
-                updated_at=datetime.now(timezone.utc),
+                updated_at=datetime.now(UTC),
             )
         )

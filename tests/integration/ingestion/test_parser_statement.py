@@ -1,5 +1,5 @@
 import io
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -715,7 +715,7 @@ def test_parse_statement_session_owned_locally_when_not_passed(tmp_path, cli_db)
     def fake_llm_parse_statement(*, content, content_kind, original_name, bank_hint, session):
         captured["session"] = session
         record = LLMUsageModel(
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             function_role="parser_statement",
             provider=LLMProvider.openai,
             model="gpt-4o-mini",

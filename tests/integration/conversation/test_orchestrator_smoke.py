@@ -97,7 +97,7 @@ class _FakeLLM:
         self.calls: list[list[Any]] = []
         self.bound_tools: list[Any] = []
 
-    def bind_tools(self, tools: list[Any]) -> "_FakeLLM":
+    def bind_tools(self, tools: list[Any]) -> _FakeLLM:
         self.bound_tools.append(tools)
         return self
 

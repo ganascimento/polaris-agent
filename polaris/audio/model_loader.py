@@ -5,6 +5,7 @@ from typing import Any
 
 from loguru import logger
 
+from polaris.audio.exceptions import AudioBackendUnavailableError
 from polaris.config import get_settings
 
 _MODEL: Any = None
@@ -12,7 +13,13 @@ _MODEL_LOCK = Lock()
 
 
 def _load_whisper_model_class() -> Any:
-    from faster_whisper import WhisperModel
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise AudioBackendUnavailableError(
+            "faster-whisper is not installed; install dev deps with "
+            "`pip install -e .[dev]` (or `pip install faster-whisper`)"
+        ) from exc
 
     return WhisperModel
 

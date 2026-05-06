@@ -10,7 +10,10 @@ from polaris.config import get_settings
 
 
 @pytest.fixture(autouse=True)
-def _reset_settings_cache():
+def _reset_settings_cache(tmp_path, monkeypatch):
+    # pydantic-settings resolves env_file relative to cwd; chdir away from the
+    # repo so a developer's local .env doesn't leak into these tests.
+    monkeypatch.chdir(tmp_path)
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

@@ -1,5 +1,5 @@
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from alembic import command
@@ -17,7 +17,7 @@ def _alembic_config(database_url: str) -> Config:
 
 def _make_backup(db_path: Path, backups_dir: Path, prefix: str) -> Path:
     backups_dir.mkdir(parents=True, exist_ok=True)
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    ts = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     dest = backups_dir / f"{prefix}{ts}.sqlite"
     counter = 1
     while dest.exists():

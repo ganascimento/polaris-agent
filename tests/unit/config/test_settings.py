@@ -23,9 +23,12 @@ _ALL_ENVS = (
 
 
 @pytest.fixture(autouse=True)
-def clean_env(monkeypatch):
+def clean_env(monkeypatch, tmp_path):
     for var in _ALL_ENVS:
         monkeypatch.delenv(var, raising=False)
+    # pydantic-settings resolves env_file relative to cwd; chdir away from the
+    # repo so a developer's local .env doesn't leak into these tests.
+    monkeypatch.chdir(tmp_path)
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

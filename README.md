@@ -1,7 +1,7 @@
 # Polaris
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/unit%20%2B%20integration-713%20passed-2EA44F?logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/unit%20%2B%20integration-1866%20passed-2EA44F?logo=pytest&logoColor=white)
 ![Lint](https://img.shields.io/badge/ruff-passing-46A758)
 ![Status](https://img.shields.io/badge/status-MVP%20Phase%201-f59e0b)
 ![License](https://img.shields.io/badge/license-TBD-lightgrey)
@@ -62,12 +62,34 @@ docker compose logs -f polaris-agent
 
 ### Local Development
 
+System dependencies (Debian/Ubuntu — required to build `pdftotext` from
+`pyproject.toml`):
+
+```bash
+sudo apt install libpoppler-cpp-dev pkg-config
+```
+
+Without these the wheel for `pdftotext` fails to build. Spreadsheet (`.xlsx` /
+`.csv`) and CSV statement ingestion still work, but PDF invoices and PDF
+statements will fail at parse time.
+
+Then the venv:
+
 ```bash
 python -m venv .venv
 .venv/bin/pip install -e .[dev]
 cp .env.example .env
 .venv/bin/polaris run
 ```
+
+> First voice message downloads the `faster-whisper` model (~500 MB) into
+> `${DATA_DIR}/whisper_models/`. Subsequent runs are cached. If you skip
+> `pip install -e .[dev]` (e.g. install only some deps manually), make sure
+> `faster-whisper` is in the venv — otherwise voice transcription returns
+> `AudioBackendUnavailableError`.
+
+Docker handles all of this automatically — the `Dockerfile` installs
+`libpoppler-cpp-dev` and the Python deps for you.
 
 ## ⚙️ Environment
 
@@ -113,9 +135,13 @@ locally with `.venv/bin/polaris ...`.
 | `polaris llm set-key`                                  | Updates the LLM API key through a hidden prompt            |
 | `polaris llm test`                                     | Performs a small structured-output LLM healthcheck         |
 | `polaris config show`                                  | Prints a safe runtime configuration snapshot               |
-
-Planned commands such as `polaris stats`, `polaris logs ...`, and
-`polaris db ...` are tracked in [`.specs/state.md`](./.specs/state.md).
+| `polaris stats [--month YYYY-MM] [--by-role\|--by-model]` | LLM usage summary, monthly budget, top roles, errors    |
+| `polaris stats budget`                                 | Current budget gate state                                  |
+| `polaris stats errors [--limit N]`                     | Recent failed LLM calls                                    |
+| `polaris locale show / set <pt-BR\|en-US>`             | View or change the active locale                           |
+| `polaris market set <key> <value>`                     | Set macro rates used by the Investments debate agent       |
+| `polaris logs path / view / tail`                      | Inspect rotated logs (uses `lnav` for `view`)              |
+| `polaris db migrate / rollback / backup / restore`     | Database maintenance with pre-migrate backups              |
 
 ## 🧭 Architecture
 

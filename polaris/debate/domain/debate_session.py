@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from polaris.db.enums import DebateStatus
@@ -21,7 +21,3 @@ class DebateSession:
     pending_question: dict[str, Any] | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
-
-    def inject_user_context(self, question: str, answer: str) -> None:
-        self.snapshot = self.snapshot.with_user_context(question, answer)
-        self.updated_at = datetime.now(UTC)

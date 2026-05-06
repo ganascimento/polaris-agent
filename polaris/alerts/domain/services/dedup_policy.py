@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import timedelta
-from typing import Mapping
 
 DEDUP_TTL: Mapping[str, timedelta | None] = {
     "bills_due_today": timedelta(days=1),

@@ -104,7 +104,7 @@ def _validate_line(raw: Any, ref_month: str | None) -> tuple[ParsedInvoiceLine |
         }
 
     try:
-        inst_total = int(getattr(raw, "installments_total"))
+        inst_total = int(raw.installments_total)
     except (TypeError, ValueError):
         return None, {
             "reason": "invalid_installments_total",
@@ -119,7 +119,7 @@ def _validate_line(raw: Any, ref_month: str | None) -> tuple[ParsedInvoiceLine |
         }
 
     try:
-        inst_curr = int(getattr(raw, "installment_current"))
+        inst_curr = int(raw.installment_current)
     except (TypeError, ValueError):
         return None, {
             "reason": "invalid_installment",

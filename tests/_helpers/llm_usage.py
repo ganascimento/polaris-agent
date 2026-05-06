@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from polaris.db.enums import LLMProvider
@@ -18,7 +18,7 @@ def seed_llm_usage(
     provider: LLMProvider = LLMProvider.anthropic,
 ) -> LLMUsageModel:
     row = LLMUsageModel(
-        timestamp=ts or datetime.now(timezone.utc),
+        timestamp=ts or datetime.now(UTC),
         function_role=role,
         provider=provider,
         model=model,

@@ -36,49 +36,89 @@ def _validate_month(month: str | None) -> None:
 
 
 def _print_breakdown(header: str, items: dict) -> None:
-    typer.echo(header)
+    from rich.table import Table
+
+    from polaris.cli._console import console
+
+    console.print(rf"[bold cyan]\[{header}][/bold cyan]")
     if not items:
-        typer.echo("(no calls)")
+        console.print("[dim](no calls)[/dim]")
         return
+    table = Table(show_header=True, header_style="dim", box=None, padding=(0, 2, 0, 0))
+    table.add_column("name", style="cyan")
+    table.add_column("calls", justify="right")
+    table.add_column("cost_usd", justify="right", style="green")
     rows = sorted(items.items(), key=lambda kv: (-Decimal(str(kv[1]["cost"])), kv[0]))
     for name, payload in rows:
-        typer.echo(f"{name}  calls={payload['calls']}  cost_usd={payload['cost']}")
+        table.add_row(name, str(payload["calls"]), str(payload["cost"]))
+    console.print(table)
 
 
 def _print_summary(aggregated: dict) -> None:
+    from polaris.cli._console import console, section
     from polaris.llm.usage_stats import top_roles_by_cost
 
-    typer.echo("[Summary]")
-    typer.echo(f"reference_month: {aggregated['reference_month']}")
-    typer.echo(f"total_input_tokens: {aggregated['total_input_tokens']}")
-    typer.echo(f"total_output_tokens: {aggregated['total_output_tokens']}")
-    typer.echo(f"total_cost_usd: {aggregated['total_cost_usd']}")
-    typer.echo(f"call_count: {aggregated['call_count']}")
-    typer.echo(f"error_count: {aggregated['error_count']}")
-    typer.echo("")
+    section(
+        "Summary",
+        [
+            ("reference_month", aggregated["reference_month"]),
+            ("total_input_tokens", str(aggregated["total_input_tokens"])),
+            ("total_output_tokens", str(aggregated["total_output_tokens"])),
+            ("total_cost_usd", str(aggregated["total_cost_usd"])),
+            ("call_count", str(aggregated["call_count"])),
+            (
+                "error_count",
+                f"[red]{aggregated['error_count']}[/red]"
+                if aggregated["error_count"]
+                else str(aggregated["error_count"]),
+            ),
+        ],
+    )
+    console.print()
     _print_budget_section()
-    typer.echo("")
-    typer.echo("[Top 5 roles by cost]")
-    top = top_roles_by_cost(aggregated, limit=5)
+    console.print()
+    _print_top_roles(top_roles_by_cost(aggregated, limit=5))
+
+
+def _print_top_roles(top: list[dict]) -> None:
+    from rich.table import Table
+
+    from polaris.cli._console import console
+
+    console.print(r"[bold cyan]\[Top 5 roles by cost][/bold cyan]")
     if not top:
-        typer.echo("(no calls)")
+        console.print("[dim](no calls)[/dim]")
         return
+    table = Table(show_header=True, header_style="dim", box=None, padding=(0, 2, 0, 0))
+    table.add_column("#", style="dim", justify="right")
+    table.add_column("role", style="cyan")
+    table.add_column("calls", justify="right")
+    table.add_column("cost_usd", justify="right", style="green")
     for rank, entry in enumerate(top, start=1):
-        typer.echo(f"{rank}. {entry['role']}  calls={entry['calls']}  cost_usd={entry['cost']}")
+        table.add_row(str(rank), entry["role"], str(entry["calls"]), str(entry["cost"]))
+    console.print(table)
 
 
 def _print_budget_section() -> None:
+    from polaris.cli._console import section
+
     snapshot = get_budget_gate().snapshot()
     if snapshot.budget == Decimal("0"):
-        pct = "disabled"
+        pct_str = "[yellow]disabled[/yellow]"
     else:
-        pct = f"{int((snapshot.current_spend / snapshot.budget) * 100)}%"
-    typer.echo("[Budget]")
-    typer.echo(f"month: {snapshot.month.strftime('%Y-%m')}")
-    typer.echo(f"monthly_budget_usd: {snapshot.budget}")
-    typer.echo(f"current_spend: {snapshot.current_spend}")
-    typer.echo(f"pct_used: {pct}")
-    typer.echo(f"cache_age_seconds: {snapshot.cache_age_seconds}")
+        pct = int((snapshot.current_spend / snapshot.budget) * 100)
+        color = "green" if pct < 70 else ("yellow" if pct < 90 else "red")
+        pct_str = f"[{color}]{pct}%[/{color}]"
+    section(
+        "Budget",
+        [
+            ("month", snapshot.month.strftime("%Y-%m")),
+            ("monthly_budget_usd", str(snapshot.budget)),
+            ("current_spend", str(snapshot.current_spend)),
+            ("pct_used", pct_str),
+            ("cache_age_seconds", str(snapshot.cache_age_seconds)),
+        ],
+    )
 
 
 @stats_app.callback()
@@ -124,17 +164,19 @@ def stats_errors(
     """List recent failed LLM calls (rows with error)."""
     _validate_month(month)
 
+    from polaris.cli._console import console
     from polaris.llm.usage_stats import recent_errors
 
     with get_session() as session:
         rows = recent_errors(session, limit=limit, reference_month=month)
-    typer.echo(f"[Recent LLM errors (limit={limit})]")
+    title = f"Recent LLM errors (limit={limit})"
+    console.print(rf"[bold cyan]\[{title}][/bold cyan]")
     if not rows:
-        typer.echo("(no errors)")
+        console.print("[dim](no errors)[/dim]")
         return
     for r in rows:
-        typer.echo(
-            f"{r['timestamp']}  role={r['function_role']}  "
+        console.print(
+            f"[dim]{r['timestamp']}[/dim]  role=[cyan]{r['function_role']}[/cyan]  "
             f"provider={r['provider']}  model={r['model']}  "
-            f'error="{r["error"]}"'
+            f'error="[red]{r["error"]}[/red]"'
         )

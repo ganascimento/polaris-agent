@@ -11,12 +11,14 @@ from polaris.llm.domain.llm_usage import LLMUsageRecord
 from polaris.llm.factory import get_llm
 from polaris.llm.mapper import LLMConfigMapper, LLMUsageMapper
 from polaris.llm.pricing import PRICING_TABLE, ModelPrice, cost_estimate, is_known
+from polaris.llm.prompt_context import today_preamble, with_today
 from polaris.llm.repository import LLMConfigRepository, LLMUsageRepository
 from polaris.llm.service import LLMConfigService
 from polaris.llm.structured import StructuredOutputError, astructured_output, structured_output
 from polaris.llm.usage_callback import UsageCallbackHandler
 
 __all__ = [
+    "PRICING_TABLE",
     "BudgetExceededError",
     "BudgetGate",
     "BudgetGateCallbackHandler",
@@ -29,7 +31,6 @@ __all__ = [
     "LLMUsageRecord",
     "LLMUsageRepository",
     "ModelPrice",
-    "PRICING_TABLE",
     "StructuredOutputError",
     "UsageCallbackHandler",
     "astructured_output",
@@ -39,4 +40,6 @@ __all__ = [
     "get_llm",
     "is_known",
     "structured_output",
+    "today_preamble",
+    "with_today",
 ]

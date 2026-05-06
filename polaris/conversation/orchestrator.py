@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 import polaris.tools as _tool_modules  # noqa: F401  (side effect: register tool groups)
 from polaris.conversation._orchestrator_helpers import (
+    build_classifier_system_prompt,
     build_system_prompt,
     render_budget_exceeded,
     render_tool_failed,
@@ -138,7 +139,7 @@ async def run_orchestrator(
                 else:
                     cached = get_cached_group(service, telegram_user_id, now=effective_now)
                     if cached is None:
-                        cached = await _classify_group(message, locale, recent)
+                        cached = await _classify_group(message, locale, recent, effective_now)
                         if cached in VALID_TOOL_GROUPS:
                             set_cached_group(service, telegram_user_id, cached, now=effective_now)
                     response = await _execute_in_group(
@@ -175,12 +176,14 @@ async def run_orchestrator(
         return t("bot.internal_error", locale=locale)
 
 
-async def _classify_group(message: str, locale: str, recent: list[Exchange]) -> str:
+async def _classify_group(
+    message: str, locale: str, recent: list[Exchange], now: datetime
+) -> str:
     meta_tools = build_meta_tools()
     llm = get_llm("orchestrator").bind_tools(meta_tools)
     result = await llm.ainvoke(
         [
-            SystemMessage(content=build_system_prompt(locale, recent)),
+            SystemMessage(content=build_classifier_system_prompt(recent, now=now)),
             HumanMessage(content=message),
         ]
     )
@@ -196,12 +199,6 @@ async def _classify_group(message: str, locale: str, recent: list[Exchange]) -> 
         "orchestrator: classification produced no route_to_* tool call; defaulting to system"
     )
     return "system"
-
-
-def _looks_like_destructive_tool_call(tool_name: str, args: dict[str, Any], result: Result) -> bool:
-    if result.ok or result.error is None:
-        return False
-    return result.error.code == ResultCode.permission_denied
 
 
 async def _execute_in_group(
@@ -230,7 +227,7 @@ async def _execute_in_group(
             by_name[name] = tool
 
     messages: list[Any] = [
-        SystemMessage(content=build_system_prompt(locale, recent)),
+        SystemMessage(content=build_system_prompt(locale, recent, now=now)),
         HumanMessage(content=message),
     ]
     retry_counts: dict[str, int] = {}
@@ -278,7 +275,7 @@ async def _execute_in_group(
                     f"invalid arguments: {first.get('msg', 'validation failed')}",
                     retry_hint="check the tool schema and retry",
                 )
-            except Exception as exc:  # noqa: BLE001 — convert to envelope for LLM repair loop
+            except Exception as exc:
                 logger.exception("orchestrator: tool {} failed", call_name)
                 tool_result = Result.from_fail(ResultCode.internal, str(exc))
             if isinstance(tool_result, Result):
@@ -374,7 +371,7 @@ async def _resume_confirmation(
         merged_args = {**original_args, "confirm": True}
         try:
             tool_result = _invoke_tool(tool, merged_args)
-        except Exception as exc:  # noqa: BLE001 — convert to envelope for UX
+        except Exception as exc:
             logger.exception("orchestrator: tool re-invocation failed")
             service.reset_to_idle(telegram_user_id, now=now)
             return render_tool_failed(tool_name, "internal", str(exc), locale)
@@ -384,13 +381,10 @@ async def _resume_confirmation(
                 data = tool_result.data or {}
                 if "message" in data and isinstance(data["message"], str):
                     return data["message"]
-                return (
-                    t(
-                        "bot.confirm_tool",
-                        locale=locale,
-                        description=payload.get("description", ""),
-                    ).split("?")[0]
-                    or "ok"
+                return t(
+                    "bot.tool_succeeded",
+                    locale=locale,
+                    description=payload.get("description", ""),
                 )
             error = tool_result.error
             return render_tool_failed(

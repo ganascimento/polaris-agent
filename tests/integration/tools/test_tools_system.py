@@ -6,7 +6,7 @@ feature 66 and are not re-tested here.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -91,7 +91,7 @@ def test_get_llm_stats_empty(cli_db):
 def test_get_llm_stats_with_records(cli_db):
     engine, _ = cli_db
     _reset_budget_gate()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with Session(engine) as session:
         for role, in_t, out_t, cost in [
             ("agent_conservative", 100, 50, "0.05"),
@@ -195,7 +195,7 @@ def test_aggregate_for_month_groups_by_role_and_model(cli_db):
     from polaris.llm.usage_stats import aggregate_for_month
 
     engine, _ = cli_db
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with Session(engine) as session:
         session.add_all(
             [
@@ -233,7 +233,7 @@ def test_aggregate_for_month_counts_errors(cli_db):
     from polaris.llm.usage_stats import aggregate_for_month
 
     engine, _ = cli_db
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with Session(engine) as session:
         session.add(
             LLMUsageModel(

@@ -12,7 +12,6 @@ _LITERAL_SECRETS = {
     "email": "contato@exemplo.com.br",
     "phone_full": "91234-5678",
     "phone_fixed": "3456-7890",
-    "phone_digits": "1134567890",
 }
 
 
@@ -48,13 +47,26 @@ _LITERAL_SECRETS = {
         ("email", "fala com contato@exemplo.com.br por favor", "***REDACTED-EMAIL***"),
         ("phone_full", "Liga +55 (11) 91234-5678", "***REDACTED-PHONE***"),
         ("phone_fixed", "Liga (11) 3456-7890", "***REDACTED-PHONE***"),
-        ("phone_digits", "Liga 1134567890", "***REDACTED-PHONE***"),
     ],
 )
 def test_redacts_pattern(pattern_name, sample_input, expected_marker):
     redacted = redact(sample_input)
     assert expected_marker in redacted
     assert _LITERAL_SECRETS[pattern_name] not in redacted
+
+
+def test_bare_digit_runs_are_not_treated_as_phones():
+    # telegram_user_id, transaction ids and timestamps are bare digit runs;
+    # they must survive redaction, otherwise the [BOOTSTRAP] log loses the
+    # very id the operator needs to copy into AUTHORIZED_TELEGRAM_IDS.
+    cases = [
+        "telegram_user_id=1134567890",
+        "telegram_user_id=987654321",
+        "telegram_user_id=5511968123456",
+        "txn_id=20240115123045",
+    ]
+    for sample in cases:
+        assert "REDACTED-PHONE" not in redact(sample), sample
 
 
 def test_redact_none_returns_none():

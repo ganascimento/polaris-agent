@@ -1,6 +1,6 @@
 import io
 import subprocess
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -357,7 +357,7 @@ def test_classify_session_owned_locally_when_not_passed(cli_db, fixtures_dir):
         # session that classify_file owns. classify_file is then responsible
         # for committing it.
         record = LLMUsageModel(
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             function_role="file_classifier",
             provider=LLMProvider.openai,
             model="gpt-4o-mini",

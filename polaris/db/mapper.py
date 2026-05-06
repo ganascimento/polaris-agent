@@ -46,7 +46,7 @@ E = TypeVar("E")
 class Mapper(Generic[M, E]):
     model: ClassVar[type[Base]]
     entity: ClassVar[type]
-    relationships: ClassVar[dict[str, type["Mapper"]]] = {}
+    relationships: ClassVar[dict[str, type[Mapper]]] = {}
     ignore_columns: ClassVar[frozenset[str]] = frozenset()
 
     _abstract: ClassVar[bool] = True

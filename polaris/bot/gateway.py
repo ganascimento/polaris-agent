@@ -16,7 +16,7 @@ def _resolve_authorized_ids() -> list[int]:
     try:
         with get_session() as session:
             db_ids = AuthorizedUserService(session).list_ids()
-    except Exception as exc:  # noqa: BLE001 — fallback to env on DB failure
+    except Exception as exc:
         logger.error("authorized users resolve failed: {}", exc)
         db_ids = []
     if db_ids:
@@ -33,8 +33,8 @@ def authorize_or_log(update: Update) -> bool:
 
     if not authorized:
         logger.info(
-            "[BOOTSTRAP] mensagem recebida de telegram_user_id={} — adicione esse ID em "
-            "AUTHORIZED_TELEGRAM_IDS pra autorizar",
+            "[BOOTSTRAP] received message from telegram_user_id={} — add this id to "
+            "AUTHORIZED_TELEGRAM_IDS to authorize",
             user.id,
         )
         return False

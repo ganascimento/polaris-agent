@@ -31,19 +31,3 @@ def extract_pdf_text(path: Path) -> tuple[str, int]:
     text = result.stdout.decode(errors="replace")
     pages = text.count("\f") + 1 if text else 1
     return text, pages
-
-
-def is_pdf_image(
-    path: Path, *, threshold_chars_per_page: int = PDF_IMAGE_CHARS_PER_PAGE_THRESHOLD
-) -> tuple[bool, float, int]:
-    """Return `(is_image, chars_per_page, pages)`.
-
-    A PDF is considered image/scan-only when its average chars-per-page is below
-    `threshold_chars_per_page`. Defensive: 0 pages also counts as image.
-    """
-    text, pages = extract_pdf_text(path)
-    if pages <= 0:
-        return True, 0.0, 0
-    chars = len(text.strip())
-    cpp = chars / max(1, pages)
-    return cpp < threshold_chars_per_page, cpp, pages

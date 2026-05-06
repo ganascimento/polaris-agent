@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -17,6 +17,12 @@ from polaris.llm.repository import LLMUsageRepository
 class UsageCallbackHandler(BaseCallbackHandler):
     def __init__(self) -> None:
         self._starts: dict[UUID, datetime] = {}
+        # LangChain only passes `metadata` to start hooks (`on_llm_start` /
+        # `on_chat_model_start`); end/error hooks don't receive it. We stash it
+        # by run_id so the end hook can attribute usage to the right provider/
+        # model/role. Without this, every record was being silently dropped by
+        # `_extract_meta` returning None.
+        self._meta: dict[UUID, dict[str, Any]] = {}
 
     def on_llm_start(
         self,
@@ -27,7 +33,25 @@ class UsageCallbackHandler(BaseCallbackHandler):
         metadata: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> None:
-        self._starts[run_id] = datetime.now(timezone.utc)
+        self._record_start(run_id, metadata)
+
+    def on_chat_model_start(
+        self,
+        serialized: dict[str, Any],
+        messages: list[Any],
+        *,
+        run_id: UUID,
+        metadata: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        # Chat models (ChatOpenAI/ChatAnthropic/ChatGoogleGenerativeAI) dispatch
+        # this hook instead of `on_llm_start`. The end hook is shared.
+        self._record_start(run_id, metadata)
+
+    def _record_start(self, run_id: UUID, metadata: dict[str, Any] | None) -> None:
+        self._starts[run_id] = datetime.now(UTC)
+        if metadata:
+            self._meta[run_id] = dict(metadata)
 
     def on_llm_end(
         self,
@@ -38,14 +62,14 @@ class UsageCallbackHandler(BaseCallbackHandler):
         **kwargs: Any,
     ) -> None:
         latency_ms = self._latency_for(run_id)
-        meta = self._extract_meta(metadata)
+        meta = self._extract_meta(metadata or self._meta.pop(run_id, None))
         if meta is None:
             return
         role, provider, model = meta
         input_tokens, output_tokens = self._extract_tokens(response)
         cost = cost_estimate(provider, model, input_tokens, output_tokens)
         record = LLMUsageRecord(
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             function_role=role,
             provider=provider,
             model=model,
@@ -66,12 +90,12 @@ class UsageCallbackHandler(BaseCallbackHandler):
         **kwargs: Any,
     ) -> None:
         latency_ms = self._latency_for(run_id)
-        meta = self._extract_meta(metadata)
+        meta = self._extract_meta(metadata or self._meta.pop(run_id, None))
         if meta is None:
             return
         role, provider, model = meta
         record = LLMUsageRecord(
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             function_role=role,
             provider=provider,
             model=model,
@@ -84,8 +108,8 @@ class UsageCallbackHandler(BaseCallbackHandler):
         self._persist(record)
 
     def _latency_for(self, run_id: UUID) -> int:
-        start = self._starts.pop(run_id, datetime.now(timezone.utc))
-        return int((datetime.now(timezone.utc) - start).total_seconds() * 1000)
+        start = self._starts.pop(run_id, datetime.now(UTC))
+        return int((datetime.now(UTC) - start).total_seconds() * 1000)
 
     def _extract_meta(self, metadata: dict[str, Any] | None) -> tuple[str, LLMProvider, str] | None:
         """Returns (role, provider, model) or None if metadata is unusable.
@@ -132,5 +156,5 @@ class UsageCallbackHandler(BaseCallbackHandler):
             with get_session() as session:
                 LLMUsageRepository(session).record(record)
                 session.commit()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.error("failed to persist llm_usage: {}", exc)

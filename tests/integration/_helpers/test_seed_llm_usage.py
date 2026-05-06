@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import delete, select
@@ -34,24 +34,24 @@ def test_seed_llm_usage_accepts_error(integration_db_session):
 
 def test_seed_llm_usage_uses_now_when_ts_omitted(integration_db_session):
     _clean(integration_db_session)
-    before = datetime.now(timezone.utc)
+    before = datetime.now(UTC)
     seed_llm_usage(integration_db_session, role="r")
-    after = datetime.now(timezone.utc)
+    after = datetime.now(UTC)
     rows = integration_db_session.execute(select(LLMUsageModel)).scalars().all()
     ts = rows[0].timestamp
     if ts.tzinfo is None:
-        ts = ts.replace(tzinfo=timezone.utc)
+        ts = ts.replace(tzinfo=UTC)
     assert before - timedelta(seconds=5) <= ts <= after + timedelta(seconds=5)
 
 
 def test_seed_llm_usage_respects_explicit_ts(integration_db_session):
     _clean(integration_db_session)
-    explicit = datetime(2026, 1, 15, 12, 0, 0, tzinfo=timezone.utc)
+    explicit = datetime(2026, 1, 15, 12, 0, 0, tzinfo=UTC)
     seed_llm_usage(integration_db_session, role="r", ts=explicit)
     rows = integration_db_session.execute(select(LLMUsageModel)).scalars().all()
     ts = rows[0].timestamp
     if ts.tzinfo is None:
-        ts = ts.replace(tzinfo=timezone.utc)
+        ts = ts.replace(tzinfo=UTC)
     assert ts == explicit
 
 

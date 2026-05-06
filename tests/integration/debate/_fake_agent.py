@@ -7,7 +7,8 @@ Records the `AgentVisibility` and deadline received on each call.
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import MagicMock
 
 from polaris.debate.agents._base import AgentVisibility, BaseAgent
@@ -19,7 +20,7 @@ def make_fake_agent(
     *,
     agent_name: AgentName,
     behavior: Callable[[Snapshot, AgentVisibility], AgentMessage],
-) -> "BaseAgent":
+) -> BaseAgent:
     cls = type(
         f"FakeAgent_{agent_name.value}",
         (BaseAgent,),

@@ -22,7 +22,11 @@ def _redaction_filter(record: dict) -> bool:
     return True
 
 
-def configure_logging() -> None:
+def configure_logging(stdout_level: str | None = None) -> None:
+    """Wire stdout + rotating file sinks. `stdout_level` overrides the threshold
+    of the stdout sink only — admin CLI subcommands pass `WARNING` to keep INFO
+    boot lines off the user's terminal while preserving them in the log file.
+    """
     settings = get_settings()
     log_path = current_log_path()
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -30,7 +34,7 @@ def configure_logging() -> None:
     logger.remove()
     logger.add(
         sys.stdout,
-        level=settings.log_level,
+        level=stdout_level or settings.log_level,
         format=_LOG_FORMAT,
         filter=_redaction_filter,
     )

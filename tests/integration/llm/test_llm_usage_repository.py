@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import MagicMock
 
@@ -11,7 +11,7 @@ from polaris.llm import LLMUsageMapper, LLMUsageRecord, LLMUsageRepository
 
 def _record(error: str | None = None) -> LLMUsageRecord:
     return LLMUsageRecord(
-        timestamp=datetime.now(timezone.utc),
+        timestamp=datetime.now(UTC),
         function_role="orchestrator",
         provider=LLMProvider.anthropic,
         model="claude-sonnet-4-6",

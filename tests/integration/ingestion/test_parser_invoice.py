@@ -1,5 +1,5 @@
 import io
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -690,7 +690,7 @@ def test_parse_invoice_session_owned_locally_when_not_passed(cli_db):
     def fake_llm_parse_invoice(*, pdf_text, original_name, session):
         captured["session"] = session
         record = LLMUsageModel(
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             function_role="parser_invoice",
             provider=LLMProvider.openai,
             model="gpt-4o-mini",

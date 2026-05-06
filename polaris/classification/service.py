@@ -13,7 +13,7 @@ from polaris.classification._llm_classifier import (
 )
 from polaris.classification._normalization import normalize_description
 from polaris.classification.taxonomy import TransactionCategory
-from polaris.llm import StructuredOutputError, get_llm, structured_output
+from polaris.llm import StructuredOutputError, get_llm, structured_output, with_today
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ class TransactionClassifier:
             len(few_shot or []),
         )
 
-        system = build_system_prompt()
+        system = with_today(build_system_prompt())
         human = build_human_prompt(normalized, few_shot=few_shot)
         messages = [SystemMessage(content=system), HumanMessage(content=human)]
 

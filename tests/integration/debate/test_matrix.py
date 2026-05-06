@@ -7,7 +7,7 @@ gaps not covered elsewhere live as actual tests in this file. As of feature
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -90,8 +90,8 @@ def test_M7_budget_exceeded_blocks_mid_debate(monkeypatch):
     # depending on a real DATA_DIR sqlite. After this, check_or_raise() reads
     # the value we set via record() rather than reloading from disk.
     monkeypatch.setattr(gate, "_refresh_from_db", lambda now: None)
-    gate._loaded_at = datetime.now(timezone.utc)
-    gate._month = datetime.now(timezone.utc).date().replace(day=1)
+    gate._loaded_at = datetime.now(UTC)
+    gate._month = datetime.now(UTC).date().replace(day=1)
     gate.record(Decimal("0.50"))  # push spend over the 0.10 cap directly
     with pytest.raises(Exception) as preflight:
         gate.check_or_raise()

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutTimeout
-from typing import Any, Callable
+from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from loguru import logger
@@ -13,7 +14,7 @@ from polaris.debate.formatter._helpers import verdict_to_prompt_dict
 from polaris.debate.formatter.prompt import _FORMATTER_SYSTEM_PROMPT
 from polaris.debate.formatter.schema import FormattedResponse
 from polaris.i18n.translator import t as i18n_t
-from polaris.llm import structured_output
+from polaris.llm import structured_output, with_today
 
 _RECOMMENDATION_TO_KEY: dict[Recommendation, str] = {
     Recommendation.proceed: "formatter.fallback.proceed",
@@ -41,7 +42,7 @@ class DebateFormatter:
                     chat,
                     FormattedResponse,
                     [
-                        SystemMessage(content=_FORMATTER_SYSTEM_PROMPT),
+                        SystemMessage(content=with_today(_FORMATTER_SYSTEM_PROMPT)),
                         HumanMessage(content=prompt_user),
                     ],
                 )
@@ -55,7 +56,7 @@ class DebateFormatter:
         except FutTimeout:
             logger.warning("debate formatter LLM timeout after {}s; falling back", deadline_s)
             return self._fallback_text(verdict)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.warning("debate formatter LLM failed; falling back. detail={}", exc)
             return self._fallback_text(verdict)
 

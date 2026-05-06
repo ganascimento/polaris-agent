@@ -17,7 +17,7 @@ from loguru import logger
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from polaris.llm import structured_output
+from polaris.llm import structured_output, with_today
 from polaris.llm.factory import get_llm
 
 _SYSTEM_PROMPT = """You are a parser for a Brazilian bank account statement.
@@ -85,7 +85,7 @@ def llm_parse_statement(
         f"Statement content:\n{_truncate(content)}"
     )
     messages = [
-        SystemMessage(content=_SYSTEM_PROMPT),
+        SystemMessage(content=with_today(_SYSTEM_PROMPT)),
         HumanMessage(content=human),
     ]
     result = structured_output(chat, _LLMStatementOutput, messages, max_retries=2)

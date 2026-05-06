@@ -10,8 +10,9 @@ from loguru import logger
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from polaris.audio import AudioTranscriptionError, transcribe
+from polaris.audio import AudioBackendUnavailableError, AudioTranscriptionError, transcribe
 from polaris.bot.gateway import authorize_or_log
+from polaris.bot.handlers._typing import typing_indicator
 from polaris.config import get_settings
 from polaris.conversation.orchestrator import run_orchestrator
 from polaris.conversation.service import ConversationSessionService
@@ -22,7 +23,8 @@ from polaris.i18n.translator import t
 
 
 async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if update.effective_chat is None:
+    chat = update.effective_chat
+    if chat is None:
         return
     if not authorize_or_log(update):
         return
@@ -66,66 +68,73 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     tmp_dir = Path(tempfile.mkdtemp(prefix="polaris-voice-"))
     tmp_path = tmp_dir / "voice.oga"
     try:
-        try:
-            file = await context.bot.get_file(payload.file_id)
-            await file.download_to_drive(custom_path=str(tmp_path))
-        except Exception:
-            logger.exception("voice download failed uid={}", user.id)
-            await message.reply_text(t("bot.audio_transcription_failed", locale=locale))
-            return
-
-        try:
-            transcription = await asyncio.to_thread(transcribe, tmp_path, language="pt")
-        except AudioTranscriptionError:
-            logger.exception("voice transcription failed uid={}", user.id)
-            await message.reply_text(t("bot.audio_transcription_failed", locale=locale))
-            return
-
-        transcript = transcription.text.strip()
-        if not transcript:
-            logger.info(
-                "voice handled uid={} confidence={:.2f} action=empty_transcript",
-                user.id,
-                transcription.confidence,
-            )
-            await message.reply_text(t("bot.audio_transcription_failed", locale=locale))
-            return
-
-        if transcription.confidence < settings.audio_confidence_threshold:
+        async with typing_indicator(chat):
             try:
-                with _engine_module.get_session() as session:
-                    try:
-                        ConversationSessionService(session).set_state(
-                            user.id,
-                            state=ConversationState.awaiting_confirmation,
-                            payload={
-                                "kind": "audio_confirmation",
-                                "transcript": transcript,
-                            },
-                            now=datetime.now(UTC),
-                        )
-                        session.commit()
-                    except Exception:
-                        session.rollback()
-                        raise
+                file = await context.bot.get_file(payload.file_id)
+                await file.download_to_drive(custom_path=str(tmp_path))
             except Exception:
-                logger.exception("voice low-confidence state persist failed uid={}", user.id)
+                logger.exception("voice download failed uid={}", user.id)
                 await message.reply_text(t("bot.audio_transcription_failed", locale=locale))
                 return
+
+            try:
+                transcription = await asyncio.to_thread(transcribe, tmp_path, language="pt")
+            except AudioBackendUnavailableError:
+                logger.exception("voice transcription unavailable uid={}", user.id)
+                await message.reply_text(t("bot.audio_backend_unavailable", locale=locale))
+                return
+            except AudioTranscriptionError:
+                logger.exception("voice transcription failed uid={}", user.id)
+                await message.reply_text(t("bot.audio_transcription_failed", locale=locale))
+                return
+
+            transcript = transcription.text.strip()
+            if not transcript:
+                logger.info(
+                    "voice handled uid={} confidence={:.2f} action=empty_transcript",
+                    user.id,
+                    transcription.confidence,
+                )
+                await message.reply_text(t("bot.audio_transcription_failed", locale=locale))
+                return
+
+            if transcription.confidence < settings.audio_confidence_threshold:
+                try:
+                    with _engine_module.get_session() as session:
+                        try:
+                            ConversationSessionService(session).set_state(
+                                user.id,
+                                state=ConversationState.awaiting_confirmation,
+                                payload={
+                                    "kind": "audio_confirmation",
+                                    "transcript": transcript,
+                                },
+                                now=datetime.now(UTC),
+                            )
+                            session.commit()
+                        except Exception:
+                            session.rollback()
+                            raise
+                except Exception:
+                    logger.exception("voice low-confidence state persist failed uid={}", user.id)
+                    await message.reply_text(t("bot.audio_transcription_failed", locale=locale))
+                    return
+                logger.info(
+                    "voice handled uid={} confidence={:.2f} action=confirmation_requested",
+                    user.id,
+                    transcription.confidence,
+                )
+                await message.reply_text(
+                    t("bot.audio_low_confidence", locale=locale, text=transcript)
+                )
+                return
+
+            response = await run_orchestrator(transcript, user.id)
             logger.info(
-                "voice handled uid={} confidence={:.2f} action=confirmation_requested",
+                "voice handled uid={} confidence={:.2f} action=direct",
                 user.id,
                 transcription.confidence,
             )
-            await message.reply_text(t("bot.audio_low_confidence", locale=locale, text=transcript))
-            return
-
-        response = await run_orchestrator(transcript, user.id)
-        logger.info(
-            "voice handled uid={} confidence={:.2f} action=direct",
-            user.id,
-            transcription.confidence,
-        )
-        await message.reply_text(response)
+            await message.reply_text(response)
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

@@ -18,6 +18,7 @@ from polaris.llm import (
     StructuredOutputError,
     get_llm,
     structured_output,
+    with_today,
 )
 from polaris.schemas.alert_formatter import AlertFormatterOutput
 
@@ -53,7 +54,7 @@ class AlertFormatterService:
             chat = get_llm("alert_formatter", session=self._session)
             payload_json = json.dumps([asdict(trig) for trig in triggers], ensure_ascii=False)
             messages = [
-                SystemMessage(content=_SYSTEM_PROMPT.format(locale=locale)),
+                SystemMessage(content=with_today(_SYSTEM_PROMPT.format(locale=locale))),
                 HumanMessage(content=payload_json),
             ]
             out = structured_output(chat, AlertFormatterOutput, messages)

@@ -58,7 +58,7 @@ def _cosine_similarity(a: list[float], b: list[float]) -> float:
     dot = 0.0
     na = 0.0
     nb = 0.0
-    for x, y in zip(a, b):
+    for x, y in zip(a, b, strict=True):
         dot += x * y
         na += x * x
         nb += y * y
@@ -133,7 +133,10 @@ def match_invoice_lines(
         vecs = embedder.embed(texts)
         parsed_vec = vecs[0]
         sims = sorted(
-            ((_cosine_similarity(parsed_vec, v), p) for v, p in zip(vecs[1:], candidates_pool)),
+            (
+                (_cosine_similarity(parsed_vec, v), p)
+                for v, p in zip(vecs[1:], candidates_pool, strict=True)
+            ),
             key=lambda pair: pair[0],
             reverse=True,
         )

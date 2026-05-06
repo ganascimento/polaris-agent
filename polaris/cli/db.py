@@ -23,7 +23,7 @@ def db_migrate() -> None:
     """Run pending Alembic migrations (alembic upgrade head)."""
     try:
         run_startup_migrations()
-    except Exception as exc:  # noqa: BLE001 — boundary report
+    except Exception as exc:
         typer.echo(f"migration failed: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     typer.echo("database migrated to head")
@@ -44,7 +44,7 @@ def db_rollback(
             return
     try:
         backup_path = rollback_one()
-    except Exception as exc:  # noqa: BLE001 — boundary report
+    except Exception as exc:
         typer.echo(
             f"rollback failed: {exc}; restore via 'polaris db restore <pre-rollback path>'",
             err=True,

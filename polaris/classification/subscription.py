@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from polaris.classification._normalization import normalize_description
 from polaris.db.enums import SubscriptionSubcategory
-from polaris.llm import StructuredOutputError, get_llm, structured_output
+from polaris.llm import StructuredOutputError, get_llm, structured_output, with_today
 
 
 class _LLMSubscriptionOutput(BaseModel):
@@ -79,7 +79,7 @@ class SubscriptionSubcategorizer:
                 source="fallback",
             )
 
-        system = build_subscription_system_prompt()
+        system = with_today(build_subscription_system_prompt())
         human = build_subscription_human_prompt(normalized)
         messages = [SystemMessage(content=system), HumanMessage(content=human)]
 

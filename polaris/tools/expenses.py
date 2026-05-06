@@ -108,17 +108,28 @@ def _list_expenses(args: ListExpensesInput) -> Result:
         try:
             service = ExpensesService(session)
             entries = service.list_entries(ref, paid=paid_filter, category=args.category)
+            # If we returned 0 entries and there are active templates, the user
+            # probably wanted the master list. Surface that to the LLM so it can
+            # rephrase or call list_expense_templates.
+            template_count = (
+                len(service.list_templates(include_inactive=False)) if not entries else 0
+            )
             session.commit()
         except Exception:
             session.rollback()
             raise
-    return Result.from_ok(
-        {
-            "reference_month": ref,
-            "entries": [_entry_to_dict(e) for e in entries],
-            "total_count": len(entries),
-        }
-    )
+    payload: dict = {
+        "reference_month": ref,
+        "entries": [_entry_to_dict(e) for e in entries],
+        "total_count": len(entries),
+    }
+    if not entries and template_count > 0:
+        payload["hint"] = (
+            f"no entries materialised for {ref} yet, but {template_count} active "
+            f"template(s) exist. If the user asked for the master list of recurring "
+            f"obligations, call list_expense_templates instead."
+        )
+    return Result.from_ok(payload)
 
 
 def _mark_expense_paid(args: MarkExpensePaidInput) -> Result:
@@ -489,8 +500,14 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     (
         "list_expenses",
         (
-            "List fixed expense entries for a reference month (defaults to current). "
-            "Optional filters: paid_only, unpaid_only, category."
+            "List materialised fixed_expense_entry rows for a single reference month "
+            "(defaults to current). One row per active template per month, generated "
+            "by the monthly job. Filters: paid_only, unpaid_only, category. "
+            "Use this when the user asks about a SPECIFIC MONTH's bills "
+            "(\"o que vence esse mês?\", \"o que falta pagar em maio?\"). "
+            "If the user asks for the master list of recurring obligations they "
+            "configured (\"meus gastos fixos\", \"minha lista de contas mensais\"), "
+            "use list_expense_templates instead."
         ),
         _list_expenses,
         ListExpensesInput,
@@ -545,7 +562,15 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     ),
     (
         "list_expense_templates",
-        ("List the master list (fixed_expense_template). Active only by default."),
+        (
+            "List the MASTER LIST of recurring fixed expenses the user has "
+            "configured (fixed_expense_template — \"meus gastos fixos\", "
+            "\"minha lista de contas mensais\", \"contas que pago todo mês\"). "
+            "Returns the durable templates, not the per-month entries — use "
+            "list_expenses if the user asked about a specific month. "
+            "Active only by default; pass include_inactive=true to also see "
+            "disabled ones."
+        ),
         _list_expense_templates,
         ListExpenseTemplatesInput,
     ),

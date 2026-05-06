@@ -11,12 +11,14 @@ from telegram import Update
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
+    CommandHandler,
     ContextTypes,
     MessageHandler,
     filters,
 )
 
 from polaris.bot.gateway import authorize_or_log
+from polaris.bot.handlers._typing import typing_indicator
 from polaris.bot.handlers.callback_handler import handle_callback
 from polaris.bot.handlers.file_handler import handle_document
 from polaris.bot.handlers.voice_handler import handle_voice
@@ -24,6 +26,8 @@ from polaris.conversation.orchestrator import run_orchestrator
 from polaris.db import engine as _engine_module
 from polaris.db.enums import ConversationState
 from polaris.db.models.conversation_session import ConversationSessionModel
+from polaris.i18n import LocaleConfigService
+from polaris.i18n.translator import t
 
 _FEATURE_25_PENDING_KINDS = {
     "delta_ambiguous",
@@ -46,6 +50,27 @@ def _is_feature_25_state(row: ConversationSessionModel | None) -> bool:
         if extra.get("pending_kind") in _FEATURE_25_PENDING_KINDS:
             return True
     return False
+
+
+async def handle_start(update: Update, _context: ContextTypes.DEFAULT_TYPE) -> None:
+    """`/start` command: greet authenticated users; silent for unauthorized.
+
+    The gateway already logs the bootstrap line for unknown ids. Replying to
+    outsiders would leak that the bot is alive — same posture as the text
+    handler, which returns silently when authorize_or_log returns False.
+    """
+    if not authorize_or_log(update):
+        return
+    message = update.effective_message
+    user = update.effective_user
+    if message is None or user is None:
+        return
+    locale = LocaleConfigService.current_static()
+    name = (user.first_name or user.username or "").strip() or "amigo"
+    await message.reply_text(
+        t("bot.start_greeting", locale=locale, name=name),
+        parse_mode="Markdown",
+    )
 
 
 async def handle_message(update: Update, _context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -74,11 +99,13 @@ async def handle_message(update: Update, _context: ContextTypes.DEFAULT_TYPE) ->
     except Exception:
         logger.exception("handle_message: state pre-check failed; continuing")
 
-    response = await run_orchestrator(message.text, user.id)
+    async with typing_indicator(chat):
+        response = await run_orchestrator(message.text, user.id)
     await message.reply_text(response)
 
 
 def register_handlers(application: Application) -> None:
+    application.add_handler(CommandHandler("start", handle_start))
     application.add_handler(MessageHandler(filters.Document.ALL, handle_document))
     application.add_handler(CallbackQueryHandler(handle_callback))
     application.add_handler(MessageHandler(filters.VOICE | filters.AUDIO, handle_voice))
@@ -89,6 +116,7 @@ __all__ = [
     "handle_callback",
     "handle_document",
     "handle_message",
+    "handle_start",
     "handle_voice",
     "register_handlers",
 ]

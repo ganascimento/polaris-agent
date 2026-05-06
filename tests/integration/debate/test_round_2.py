@@ -306,34 +306,47 @@ def test_should_run_r3_true_when_stance_changed_and_refute_targets_changer():
     snapshot = make_snapshot()
     r1 = _r1_msgs()
 
-    cons_change = lambda s, v: make_message(  # noqa: E731
-        AgentName.conservative,
-        round=2,
-        stance=Stance.favorable,
-        responds_to=(
-            RespondsToRef(
-                agent=AgentName.quality_of_life, argument_idx=0, type=ResponseType.concede
+    def cons_change(s, v):
+        return make_message(
+            AgentName.conservative,
+            round=2,
+            stance=Stance.favorable,
+            responds_to=(
+                RespondsToRef(
+                    agent=AgentName.quality_of_life,
+                    argument_idx=0,
+                    type=ResponseType.concede,
+                ),
             ),
-        ),
-    )
-    qol_refute_cons = lambda s, v: make_message(  # noqa: E731
-        AgentName.quality_of_life,
-        round=2,
-        stance=Stance.favorable,
-        responds_to=(
-            RespondsToRef(agent=AgentName.conservative, argument_idx=0, type=ResponseType.refute),
-        ),
-    )
-    inv_stable = lambda s, v: make_message(  # noqa: E731
-        AgentName.investments,
-        round=2,
-        stance=Stance.against,
-        responds_to=(
-            RespondsToRef(
-                agent=AgentName.quality_of_life, argument_idx=0, type=ResponseType.concede
+        )
+
+    def qol_refute_cons(s, v):
+        return make_message(
+            AgentName.quality_of_life,
+            round=2,
+            stance=Stance.favorable,
+            responds_to=(
+                RespondsToRef(
+                    agent=AgentName.conservative,
+                    argument_idx=0,
+                    type=ResponseType.refute,
+                ),
             ),
-        ),
-    )
+        )
+
+    def inv_stable(s, v):
+        return make_message(
+            AgentName.investments,
+            round=2,
+            stance=Stance.against,
+            responds_to=(
+                RespondsToRef(
+                    agent=AgentName.quality_of_life,
+                    argument_idx=0,
+                    type=ResponseType.concede,
+                ),
+            ),
+        )
 
     agents = (
         make_fake_agent(agent_name=AgentName.conservative, behavior=cons_change),

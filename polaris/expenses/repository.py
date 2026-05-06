@@ -410,14 +410,6 @@ class FixedExpenseEntryRepository:
         self._session.flush()
         return FixedExpenseEntryMapper.to_entity(existing)
 
-    def list_for_reference_month(self, reference_month: str) -> list[FixedExpenseEntry]:
-        rows = self._session.scalars(
-            select(FixedExpenseEntryModel).where(
-                FixedExpenseEntryModel.reference_month == reference_month
-            )
-        ).all()
-        return [FixedExpenseEntryMapper.to_entity(r) for r in rows]
-
     def find_unpaid_in_month(
         self,
         reference_month: str,

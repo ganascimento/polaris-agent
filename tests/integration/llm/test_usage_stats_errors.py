@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import delete
@@ -26,7 +26,7 @@ def _seed(
     provider: LLMProvider = LLMProvider.anthropic,
     model: str = "claude-sonnet-4-6",
 ):
-    when = ts or datetime.now(timezone.utc)
+    when = ts or datetime.now(UTC)
     session.add(
         LLMUsageModel(
             timestamp=when,
@@ -55,7 +55,7 @@ def test_recent_errors_returns_only_failures(integration_db_session):
 
 
 def test_recent_errors_orders_desc_by_timestamp(integration_db_session):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     _seed(integration_db_session, error="older", ts=now - timedelta(hours=2))
     _seed(integration_db_session, error="newer", ts=now - timedelta(hours=1))
     rows = recent_errors(integration_db_session)
@@ -78,7 +78,7 @@ def test_recent_errors_does_not_truncate_short_msg(integration_db_session):
 
 
 def test_recent_errors_filters_by_month(integration_db_session):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     current_month = now.replace(day=15)
     last_month_anchor = (now.replace(day=1) - timedelta(days=1)).replace(day=15)
     _seed(integration_db_session, error="this-month", ts=current_month)
@@ -94,7 +94,7 @@ def test_recent_errors_empty_returns_empty_list(integration_db_session):
 
 
 def test_recent_errors_respects_limit(integration_db_session):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for i in range(5):
         _seed(integration_db_session, error=f"err{i}", ts=now - timedelta(minutes=i))
     rows = recent_errors(integration_db_session, limit=2)

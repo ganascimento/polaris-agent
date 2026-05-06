@@ -61,3 +61,12 @@ markers = [
     "slow: tests that take > 5s isolated",
     "requires_network: tests that need real outbound HTTP (excluded by default in CI)",
 ]
+filterwarnings = [
+    # SQLite cannot reflect expression-based indexes (e.g. lower(description));
+    # alembic + SQLAlchemy emit unavoidable warnings during drift checks.
+    "ignore:Skipped unsupported reflection of expression-based index:sqlalchemy.exc.SAWarning",
+    "ignore:autogenerate skipping metadata-specified expression-based index:UserWarning",
+    # Python 3.12 deprecated the default sqlite3 datetime adapter; SQLAlchemy 2.0
+    # still uses it. Will be fixed upstream in SQLAlchemy 2.1.
+    "ignore:The default datetime adapter is deprecated:DeprecationWarning",
+]

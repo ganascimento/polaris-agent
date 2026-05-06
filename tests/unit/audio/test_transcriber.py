@@ -124,8 +124,8 @@ def test_transcribe_with_explicit_language_passes_through(mocker, audio_file):
     assert kwargs.get("language") == "pt"
 
 
-def test_transcribe_logs_without_text_content(mocker, audio_file, caplog):
-    segments = [FakeSegment(text="senha do banco é 1234", start=0.0, end=2.0, avg_logprob=-0.1)]
+def test_transcribe_logs_text_content(mocker, audio_file, caplog):
+    segments = [FakeSegment(text="comprei pão na padaria", start=0.0, end=2.0, avg_logprob=-0.1)]
     info = FakeInfo(language="pt", duration=2.0)
     _patch_model(mocker, segments, info)
 
@@ -150,7 +150,6 @@ def test_transcribe_logs_without_text_content(mocker, audio_file, caplog):
     try:
         caplog.clear()
         transcriber.transcribe(audio_file)
-        for record in caplog.records:
-            assert "senha do banco" not in record.msg
+        assert any("comprei pão na padaria" in record.msg for record in caplog.records)
     finally:
         logger.remove(handler_id)

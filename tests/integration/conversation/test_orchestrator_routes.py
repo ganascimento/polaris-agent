@@ -61,7 +61,7 @@ class _FakeLLM:
         self.responses = list(responses)
         self.bound_tool_names: list[list[str]] = []
 
-    def bind_tools(self, tools: list[Any]) -> "_FakeLLM":
+    def bind_tools(self, tools: list[Any]) -> _FakeLLM:
         self.bound_tool_names.append([t.name for t in tools])
         return self
 

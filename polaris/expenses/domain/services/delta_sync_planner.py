@@ -40,7 +40,7 @@ def _cosine_similarity(a: list[float], b: list[float]) -> float:
     dot = 0.0
     na = 0.0
     nb = 0.0
-    for x, y in zip(a, b):
+    for x, y in zip(a, b, strict=True):
         dot += x * y
         na += x * x
         nb += y * y
@@ -98,11 +98,11 @@ def plan_delta(
         vecs = embedder.embed(texts)
         row_vecs = vecs[: len(remaining_rows)]
         tpl_vecs = vecs[len(remaining_rows) :]
-        for row, rvec in zip(remaining_rows, row_vecs):
+        for row, rvec in zip(remaining_rows, row_vecs, strict=True):
             sims = sorted(
                 (
                     (_cosine_similarity(rvec, tvec), t)
-                    for tvec, t in zip(tpl_vecs, existing_templates)
+                    for tvec, t in zip(tpl_vecs, existing_templates, strict=True)
                 ),
                 key=lambda p: p[0],
                 reverse=True,
@@ -114,16 +114,7 @@ def plan_delta(
             second_sim = sims[1][0] if len(sims) > 1 else 0.0
             if top_sim >= fuzzy_threshold and (top_sim - second_sim) >= margin:
                 matched_template_ids.add(id(top_t))
-                if top_t.active and top_t.default_value == row.value:
-                    decisions.append(
-                        DeltaDecision(
-                            action="noop",
-                            parsed_row=row,
-                            existing_template=top_t,
-                            similarity_score=top_sim,
-                        )
-                    )
-                elif not top_t.active:
+                if top_t.active and top_t.default_value == row.value or not top_t.active:
                     decisions.append(
                         DeltaDecision(
                             action="noop",

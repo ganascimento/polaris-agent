@@ -105,7 +105,7 @@ def make_line_row(
     )
 
 
-__all__ = ["card_id", "ingestion_id", "purchase_id", "make_invoice_row", "make_line_row"]
+__all__ = ["card_id", "ingestion_id", "make_invoice_row", "make_line_row", "purchase_id"]
 
 
 # Re-export so tests in this package can use marker-aware datetime if needed

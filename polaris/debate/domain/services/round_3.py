@@ -101,7 +101,7 @@ class Round3Runner:
                     exc,
                 )
                 continue
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 failures.append(
                     Round3Failure(agent=agent.agent_name, reason="exception", detail=str(exc))
                 )

@@ -9,7 +9,7 @@ service layer.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Literal, Protocol
 
@@ -52,7 +52,7 @@ def _cosine_similarity(a: list[float], b: list[float]) -> float:
     dot = 0.0
     na = 0.0
     nb = 0.0
-    for x, y in zip(a, b):
+    for x, y in zip(a, b, strict=True):
         dot += x * y
         na += x * x
         nb += y * y
@@ -66,9 +66,8 @@ def _normalise(dt: datetime) -> datetime:
     though the column is `DateTime(timezone=True)`; comparing a naive existing
     against a tz-aware parsed would silently fail dedup."""
     if dt.tzinfo is None:
-        from datetime import timezone
 
-        return dt.replace(tzinfo=timezone.utc)
+        return dt.replace(tzinfo=UTC)
     return dt
 
 
@@ -148,7 +147,10 @@ def plan_statement(
                 texts = [tx.description] + [e.description for e in pool]
                 vecs = embedder.embed(texts)
                 sims = sorted(
-                    ((_cosine_similarity(vecs[0], v), e) for v, e in zip(vecs[1:], pool)),
+                    (
+                        (_cosine_similarity(vecs[0], v), e)
+                        for v, e in zip(vecs[1:], pool, strict=True)
+                    ),
                     key=lambda p: p[0],
                     reverse=True,
                 )

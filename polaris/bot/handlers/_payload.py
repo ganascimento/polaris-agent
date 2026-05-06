@@ -50,8 +50,3 @@ def encode_pending_state(
     if extra:
         payload["extra"] = extra
     return payload
-
-
-def decode_pending_state(payload: dict[str, Any] | None) -> dict[str, Any]:
-    """Return the payload dict (empty if None)."""
-    return payload or {}

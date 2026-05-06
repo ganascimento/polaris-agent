@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, Callable, ClassVar
+from collections.abc import Callable
+from typing import Any, ClassVar
 
 from polaris.debate.agents._base import BaseAgent
 from polaris.debate.domain.agent_message import AgentName

@@ -34,19 +34,22 @@ def _key_status(api_key: str) -> str:
 @llm_app.command("show")
 def llm_show() -> None:
     """Show the active LLM configuration (without exposing the API key)."""
+    from polaris.cli._console import section, status_badge
     from polaris.llm import LLMConfigService, is_known
 
     with get_session() as session:
         config = LLMConfigService(session).load_or_default()
         session.commit()
-    if is_known(config.provider, config.model):
-        pricing = "known"
-    else:
-        pricing = "unknown — calls will be billed at $0 (update polaris/llm/pricing.py to add it)"
-    typer.echo(f"provider: {config.provider.value}")
-    typer.echo(f"model: {config.model}")
-    typer.echo(f"api_key: {_key_status(config.api_key)}")
-    typer.echo(f"pricing: {pricing}")
+    known = is_known(config.provider, config.model)
+    pricing_value = "known" if known else "unknown"
+    pricing_hint = "" if known else " — calls will be billed at $0 (update polaris/llm/pricing.py)"
+    rows = [
+        ("provider", config.provider.value),
+        ("model", config.model),
+        ("api_key", status_badge(_key_status(config.api_key))),
+        ("pricing", status_badge(pricing_value) + pricing_hint),
+    ]
+    section("LLM", rows)
 
 
 @llm_app.command("set-provider")
@@ -117,12 +120,14 @@ def llm_test() -> None:
     """Healthcheck the active LLM: small call with structured output, reports tokens/cost."""
     from langchain_core.messages import HumanMessage, SystemMessage
 
+    from polaris.cli._console import console, error, success
     from polaris.llm import (
         BudgetExceededError,
         LLMConfigService,
         StructuredOutputError,
         get_llm,
         structured_output,
+        with_today,
     )
 
     with get_session() as session:
@@ -130,29 +135,28 @@ def llm_test() -> None:
         session.commit()
         chat = get_llm("cli_test", session=session)
     messages = [
-        SystemMessage(content="You are a healthcheck."),
+        SystemMessage(content=with_today("You are a healthcheck.")),
         HumanMessage(content="Reply with ok=true and greeting='hello world'"),
     ]
     start = time.perf_counter()
     try:
-        reply = structured_output(chat, _MinimalReply, messages, max_retries=0)
+        with console.status("[cyan]calling LLM...[/cyan]"):
+            reply = structured_output(chat, _MinimalReply, messages, max_retries=0)
     except BudgetExceededError as exc:
-        typer.echo(
-            f"llm test failed: budget exceeded (current={exc.current_spend} budget={exc.budget})",
-            err=True,
+        error(
+            f"llm test failed: budget exceeded "
+            f"(current={exc.current_spend} budget={exc.budget})"
         )
         raise typer.Exit(code=1) from exc
     except StructuredOutputError as exc:
-        typer.echo(
-            f"llm test failed: structured output validation ({exc.last_error})",
-            err=True,
-        )
+        error(f"llm test failed: structured output validation ({exc.last_error})")
         raise typer.Exit(code=1) from exc
-    except Exception as exc:  # noqa: BLE001 — CLI healthcheck reports the failure verbatim
-        typer.echo(f"llm test failed: {type(exc).__name__}: {exc}", err=True)
+    except Exception as exc:
+        error(f"llm test failed: {type(exc).__name__}: {exc}")
         raise typer.Exit(code=1) from exc
     latency_ms = int((time.perf_counter() - start) * 1000)
-    typer.echo(
-        f"llm test ok: provider={config.provider.value} model={config.model} "
-        f"latency={latency_ms}ms greeting={reply.greeting}"
+    success(
+        f"llm test ok — provider=[cyan]{config.provider.value}[/cyan] "
+        f"model=[cyan]{config.model}[/cyan] latency={latency_ms}ms "
+        f"greeting={reply.greeting}"
     )

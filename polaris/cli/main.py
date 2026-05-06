@@ -35,6 +35,7 @@ def _version_callback(value: bool) -> None:
 
 @app.callback()
 def root(
+    ctx: typer.Context,
     version: bool = typer.Option(
         False,
         "--version",
@@ -45,7 +46,10 @@ def root(
 ) -> None:
     from polaris.observability import configure_logging
 
-    configure_logging()
+    # The daemon (`polaris run`) wants full INFO on stdout; admin subcommands
+    # only need WARNING+ so their structured output isn't mixed with boot lines.
+    stdout_level = None if ctx.invoked_subcommand == "run" else "WARNING"
+    configure_logging(stdout_level=stdout_level)
 
 
 @app.command("run")

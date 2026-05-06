@@ -66,7 +66,7 @@ class _FakeLLM:
     def __init__(self, responses: list[AIMessage]) -> None:
         self.responses = list(responses)
 
-    def bind_tools(self, tools: list[Any]) -> "_FakeLLM":
+    def bind_tools(self, tools: list[Any]) -> _FakeLLM:
         return self
 
     async def ainvoke(self, messages: list[Any]) -> AIMessage:

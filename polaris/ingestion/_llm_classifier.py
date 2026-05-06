@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from polaris.ingestion.file_classifier import FileCategory
-from polaris.llm import structured_output
+from polaris.llm import structured_output, with_today
 from polaris.llm.factory import get_llm
 
 _SYSTEM_PROMPT = (
@@ -53,7 +53,7 @@ def llm_classify(
         f"Original filename: {original_name or '<unknown>'}\n\n"
         f"File sample:\n{_truncate_sample(sample_text)}"
     )
-    messages = [SystemMessage(content=_SYSTEM_PROMPT), HumanMessage(content=human)]
+    messages = [SystemMessage(content=with_today(_SYSTEM_PROMPT)), HumanMessage(content=human)]
     result = structured_output(chat, _LLMClassifierOutput, messages, max_retries=2)
     logger.info(
         "file classifier: LLM decided {} (confidence={}) for {}",

@@ -3,8 +3,9 @@ from __future__ import annotations
 import dataclasses
 import json
 from abc import ABC
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, ClassVar, Literal
+from typing import Any, ClassVar, Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from loguru import logger
@@ -14,7 +15,7 @@ from polaris.debate.domain.services.confidence_guard import apply_data_quality_g
 from polaris.debate.domain.snapshot import Snapshot
 from polaris.debate.mapper import AgentMessageMapper, SnapshotMapper
 from polaris.debate.schemas.agent_message import AgentMessage as PydanticAgentMessage
-from polaris.llm import structured_output
+from polaris.llm import structured_output, with_today
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,7 @@ class BaseAgent(ABC):
         prompt_user = self._format_user_prompt(snapshot, visibility)
         chat = self._llm_factory(role=self._log_role)
         messages = [
-            SystemMessage(content=self.system_prompt),
+            SystemMessage(content=with_today(self.system_prompt)),
             HumanMessage(content=prompt_user),
         ]
         pyd_msg = structured_output(chat, PydanticAgentMessage, messages)

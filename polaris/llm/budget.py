@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -48,7 +48,7 @@ class BudgetSnapshot:
 
 
 def _current_month() -> date:
-    return datetime.now(timezone.utc).date().replace(day=1)
+    return datetime.now(UTC).date().replace(day=1)
 
 
 def _start_of_next_month(month: date) -> date:
@@ -98,7 +98,7 @@ class BudgetGate:
         self.refresh_if_stale()
         settings = get_settings()
         if self._loaded_at:
-            age = int((datetime.now(timezone.utc) - self._loaded_at).total_seconds())
+            age = int((datetime.now(UTC) - self._loaded_at).total_seconds())
         else:
             age = 0
         return BudgetSnapshot(
@@ -109,7 +109,7 @@ class BudgetGate:
         )
 
     def _refresh_if_stale(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if self._loaded_at is None:
             self._refresh_from_db(now)
             return
@@ -121,9 +121,9 @@ class BudgetGate:
 
     def _refresh_from_db(self, now: datetime) -> None:
         month = _current_month()
-        start = datetime(month.year, month.month, 1, tzinfo=timezone.utc)
+        start = datetime(month.year, month.month, 1, tzinfo=UTC)
         end_month = _start_of_next_month(month)
-        end = datetime(end_month.year, end_month.month, 1, tzinfo=timezone.utc)
+        end = datetime(end_month.year, end_month.month, 1, tzinfo=UTC)
         try:
             with get_session() as session:
                 total = session.execute(
@@ -134,7 +134,7 @@ class BudgetGate:
                 self._spend = Decimal(total)
                 self._month = month
                 self._loaded_at = now
-        except Exception as exc:  # noqa: BLE001 — observability falha gracefully
+        except Exception as exc:
             logger.error("budget refresh failed: {}", exc)
             # Cold start fallback: gate permissivo até próximo refresh.
             if self._month is None:
@@ -161,6 +161,11 @@ def _reset_for_tests() -> None:
 class BudgetGateCallbackHandler(BaseCallbackHandler):
     def __init__(self, gate: BudgetGate | None = None) -> None:
         self._gate = gate or get_budget_gate()
+        # LangChain only passes `metadata` to start hooks; end hooks don't
+        # receive it. Stash by run_id so the end hook can attribute cost to
+        # the right provider/model. Without this, the gate cache never
+        # increments and the budget is effectively bypassed.
+        self._meta: dict[UUID, dict[str, Any]] = {}
 
     def on_llm_start(
         self,
@@ -171,6 +176,24 @@ class BudgetGateCallbackHandler(BaseCallbackHandler):
         metadata: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> None:
+        self._record_start(run_id, metadata)
+
+    def on_chat_model_start(
+        self,
+        serialized: dict[str, Any],
+        messages: list[Any],
+        *,
+        run_id: UUID,
+        metadata: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        # Chat models (ChatOpenAI/ChatAnthropic/ChatGoogleGenerativeAI) dispatch
+        # this hook instead of `on_llm_start`. The end hook is shared.
+        self._record_start(run_id, metadata)
+
+    def _record_start(self, run_id: UUID, metadata: dict[str, Any] | None) -> None:
+        if metadata:
+            self._meta[run_id] = dict(metadata)
         try:
             self._gate.check_or_raise()
         except BudgetExceededError as exc:
@@ -191,7 +214,7 @@ class BudgetGateCallbackHandler(BaseCallbackHandler):
         metadata: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> None:
-        md = metadata or {}
+        md = metadata or self._meta.pop(run_id, None) or {}
         provider_raw = md.get("provider")
         if isinstance(provider_raw, LLMProvider):
             provider = provider_raw
@@ -214,6 +237,14 @@ class BudgetGateCallbackHandler(BaseCallbackHandler):
         cost = cost_estimate(provider, model, input_tokens, output_tokens)
         self._gate.record(cost)
 
-    def on_llm_error(self, error: BaseException, **kwargs: Any) -> None:
+    def on_llm_error(
+        self,
+        error: BaseException,
+        *,
+        run_id: UUID | None = None,
+        **kwargs: Any,
+    ) -> None:
         # Failed call doesn't count — aligned with PRD §7.5.9.
+        if run_id is not None:
+            self._meta.pop(run_id, None)
         return None

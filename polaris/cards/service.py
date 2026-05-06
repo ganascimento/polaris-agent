@@ -356,7 +356,7 @@ class CardsService:
             embedder=self._embedder,
         )
 
-        for decision, parsed_line in zip(decisions, parse.lines):
+        for decision, parsed_line in zip(decisions, parse.lines, strict=True):
             if decision.action == "ambiguous":
                 result.pending_questions.append(
                     InvoicePendingQuestion(
