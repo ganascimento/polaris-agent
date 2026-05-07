@@ -13,7 +13,7 @@ from polaris.classification._llm_classifier import (
 )
 from polaris.classification._normalization import normalize_description
 from polaris.classification.taxonomy import TransactionCategory
-from polaris.llm import StructuredOutputError, get_llm, structured_output, with_today
+from polaris.infra.llm import StructuredOutputError, get_llm, structured_output, with_today
 
 
 @dataclass(frozen=True)

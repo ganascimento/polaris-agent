@@ -9,15 +9,15 @@ from loguru import logger
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_usage import LLMUsageModel
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_usage import LLMUsageModel
+from polaris.infra.llm import BudgetExceededError, StructuredOutputError
 from polaris.ingestion.parsers import (
     ParsedTransaction,
     StatementParseError,
     StatementParseResult,
     parse_statement,
 )
-from polaris.llm import BudgetExceededError, StructuredOutputError
 
 
 @pytest.fixture
@@ -44,8 +44,6 @@ def _llm_statement_output(*, bank_name: str | None, transactions: list[dict]) ->
         m.model_dump = MagicMock(return_value=dict(tx_kwargs))
         out.transactions.append(m)
     return out
-
-
 
 
 def test_parse_csv_statement_minimal(tmp_path, integration_db_session):
@@ -146,8 +144,6 @@ def test_parse_pdf_statement_via_pdftotext(integration_db_session):
     assert result.transactions[0].external_id == "abc-123"
 
 
-
-
 def test_parse_statement_only_date_uses_00_00(tmp_path, integration_db_session):
     csv_path = tmp_path / "x.csv"
     csv_path.write_text("a;b\n1;2\n", encoding="utf-8")
@@ -205,8 +201,6 @@ def test_parse_statement_full_datetime_preserves_time(tmp_path, integration_db_s
             session=integration_db_session,
         )
     assert result.transactions[0].occurred_at == datetime(2026, 4, 15, 10, 30, 0)
-
-
 
 
 def test_parse_statement_bank_name_via_heuristic_when_llm_null(tmp_path, integration_db_session):
@@ -298,8 +292,6 @@ def test_parse_statement_bank_name_none_when_neither_detect(tmp_path, integratio
     assert len(result.transactions) == 1
 
 
-
-
 def test_parse_statement_external_id_when_provided(tmp_path, integration_db_session):
     csv_path = tmp_path / "x.csv"
     csv_path.write_text("a;b\n1;2\n", encoding="utf-8")
@@ -386,8 +378,6 @@ def test_parse_statement_pending_flag_preserved(tmp_path, integration_db_session
             session=integration_db_session,
         )
     assert result.transactions[0].pending is True
-
-
 
 
 def test_parse_statement_zero_value_flags_line(tmp_path, integration_db_session):
@@ -571,8 +561,6 @@ def test_parse_statement_value_with_currency_prefix_coerced(tmp_path, integratio
     assert result.transactions[0].value == Decimal("250.00")
 
 
-
-
 def test_parse_statement_unsupported_extension_raises(tmp_path):
     bad = tmp_path / "x.ofx"
     bad.write_text("dummy", encoding="utf-8")
@@ -633,8 +621,6 @@ def test_parse_statement_llm_propagates_budget_exceeded(tmp_path, integration_db
             )
 
 
-
-
 def test_parse_statement_truncates_long_input(tmp_path, integration_db_session):
     """Texts longer than 40 000 chars are truncated by the LLM helper before send."""
     pdf_text = "X" * 50000
@@ -677,8 +663,6 @@ def test_parse_statement_truncates_long_input(tmp_path, integration_db_session):
     assert isinstance(result, StatementParseResult)
     assert len(truncated) <= 40000 + len("... [truncated]")
     assert "[truncated]" in truncated
-
-
 
 
 def test_parse_statement_session_owned_locally_when_not_passed(tmp_path, cli_db):
@@ -724,8 +708,6 @@ def test_parse_statement_session_owned_locally_when_not_passed(tmp_path, cli_db)
     with Session(engine) as fresh:
         count = fresh.scalar(select(func.count()).select_from(LLMUsageModel))
     assert count >= 1
-
-
 
 
 def test_parsed_transaction_is_pydantic_v2():

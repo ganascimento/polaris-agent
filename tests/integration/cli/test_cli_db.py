@@ -8,8 +8,8 @@ from alembic.runtime.migration import MigrationContext
 from sqlalchemy import create_engine
 from typer.testing import CliRunner
 
-from polaris.cli.main import app
-from polaris.config import get_settings
+from polaris.entrypoints.cli.main import app
+from polaris.infra.config import get_settings
 
 
 @pytest.fixture
@@ -18,8 +18,8 @@ def cli_db_env(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
     monkeypatch.setenv("LLM_API_KEY", "x")
     # Avoid loguru creating files via configure_logging
-    monkeypatch.setattr("polaris.observability.configure_logging", lambda **kw: None)
-    monkeypatch.setattr("polaris.observability.logging.configure_logging", lambda **kw: None)
+    monkeypatch.setattr("polaris.infra.observability.configure_logging", lambda **kw: None)
+    monkeypatch.setattr("polaris.infra.observability.logging.configure_logging", lambda **kw: None)
     get_settings.cache_clear()
 
     db_path = tmp_path / "polaris.sqlite"
@@ -53,7 +53,7 @@ def test_db_migrate_propagates_failure(cli_db_env, monkeypatch):
     def boom():
         raise RuntimeError("oops")
 
-    monkeypatch.setattr("polaris.cli.db.run_startup_migrations", boom)
+    monkeypatch.setattr("polaris.entrypoints.cli.db.run_startup_migrations", boom)
     runner = CliRunner()
     result = runner.invoke(app, ["db", "migrate"])
     assert result.exit_code == 1, result.output
@@ -109,7 +109,7 @@ def test_db_rollback_propagates_failure(cli_db_env, monkeypatch):
     def boom():
         raise RuntimeError("crash")
 
-    monkeypatch.setattr("polaris.cli.db.rollback_one", boom)
+    monkeypatch.setattr("polaris.entrypoints.cli.db.rollback_one", boom)
     runner = CliRunner()
     result = runner.invoke(app, ["db", "rollback", "--yes"])
     assert result.exit_code == 1, result.output
@@ -118,7 +118,7 @@ def test_db_rollback_propagates_failure(cli_db_env, monkeypatch):
 
 
 def test_db_restore_aborts_without_confirmation(cli_db_env):
-    from polaris.db.maintenance import manual_backup
+    from polaris.infra.db.maintenance import manual_backup
 
     backup1 = manual_backup()
     runner = CliRunner()
@@ -128,7 +128,7 @@ def test_db_restore_aborts_without_confirmation(cli_db_env):
 
 
 def test_db_restore_with_yes_replaces_db(cli_db_env):
-    from polaris.db.maintenance import manual_backup
+    from polaris.infra.db.maintenance import manual_backup
 
     backup1 = manual_backup()
     runner = CliRunner()
@@ -147,7 +147,7 @@ def test_db_restore_missing_file_exits_1(cli_db_env):
 
 def test_db_subcommand_does_not_run_migrations_via_callback(cli_db_env, monkeypatch):
     spy = MagicMock()
-    monkeypatch.setattr("polaris.db.startup.run_startup_migrations", spy)
+    monkeypatch.setattr("polaris.infra.db.startup.run_startup_migrations", spy)
     runner = CliRunner()
     runner.invoke(app, ["db", "backup"])
     runner.invoke(app, ["db", "rollback"], input="n\n")

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from polaris.alerts.domain.services.triggers import AlertTrigger
 from polaris.alerts.repository import AlertHistoryRepository
-from polaris.db.models.alert_history import AlertHistoryModel
+from polaris.infra.db.models.alert_history import AlertHistoryModel
 
 
 @pytest.fixture()

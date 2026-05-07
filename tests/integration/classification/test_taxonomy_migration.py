@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from polaris.cards.domain.credit_card_purchase import CreditCardPurchase
 from polaris.cards.repository import CreditCardPurchaseRepository
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
 
 
 def test_credit_card_purchase_category_column_exists(integration_db_engine: Engine):

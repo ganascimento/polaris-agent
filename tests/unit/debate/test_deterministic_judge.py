@@ -100,8 +100,6 @@ def _snapshot_with_critical_caveat() -> Snapshot:
     return replace(snap, data_quality=new_dq)
 
 
-
-
 def test_verdict_is_frozen_dataclass():
     judge = DeterministicJudge()
     v = judge.synthesize(snapshot=make_snapshot(), r1_messages=())
@@ -139,8 +137,6 @@ def test_data_cited_alphabetical_unique():
     assert v.data_cited == ("alpha", "monkey", "zebra")
 
 
-
-
 def test_message_without_data_used_is_dropped():
     judge = DeterministicJudge()
     v = judge.synthesize(
@@ -157,8 +153,6 @@ def test_no_messages_returns_no_recommendation_low_confidence():
     assert v.recommendation is Recommendation.no_recommendation
     assert v.confidence is Confidence.low
     assert v.weights_applied == ()
-
-
 
 
 def test_low_balance_boosts_conservative_weight():
@@ -254,8 +248,6 @@ def test_weights_sum_to_one():
     assert abs(total - Decimal("1")) < Decimal("0.01")
 
 
-
-
 def test_conditional_with_reserve_substring_resolved_when_reserve_active():
     judge = DeterministicJudge()
     snap = _snapshot_reserve_3m()
@@ -286,8 +278,6 @@ def test_conditional_unrecognized_becomes_unresolved_caveat():
         ),
     )
     assert any(c.kind == "unresolved_conditional" for c in v.caveats)
-
-
 
 
 def test_all_three_favorable_returns_proceed():
@@ -485,8 +475,6 @@ def test_split_returns_proceed_with_conditions_when_tie():
     }
 
 
-
-
 def test_single_message_returns_low_confidence():
     judge = DeterministicJudge()
     v = judge.synthesize(
@@ -611,8 +599,6 @@ def test_high_confidence_when_consensus_no_caveats():
     assert v.confidence in {Confidence.medium, Confidence.high}
 
 
-
-
 def test_data_quality_critical_caveat_forwarded():
     judge = DeterministicJudge()
     snap = _snapshot_with_critical_caveat()
@@ -671,8 +657,6 @@ def test_pending_refute_after_r2_generates_caveat():
     )
     v = judge.synthesize(snapshot=make_snapshot(), r1_messages=r1, r2_messages=r2, r3_messages=())
     assert any(c.kind == "pending_refute_after_r2" for c in v.caveats)
-
-
 
 
 def test_thresholds_parametrizable_changes_signal():

@@ -2,8 +2,8 @@ from sqlalchemy.orm import Session
 
 from polaris.cards.domain.credit_card import CreditCard
 from polaris.cards.repository import CreditCardRepository
-from polaris.db.enums import CreditCardBrand
-from polaris.db.models.credit_card import CreditCardModel
+from polaris.infra.db.enums import CreditCardBrand
+from polaris.infra.db.models.credit_card import CreditCardModel
 
 
 def _entity(

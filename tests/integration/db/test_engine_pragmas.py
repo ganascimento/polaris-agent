@@ -5,7 +5,7 @@ WAL + busy_timeout, one of them hits "database is locked"."""
 
 from sqlalchemy import create_engine, event
 
-from polaris.db.engine import _configure_sqlite_connection
+from polaris.infra.db.engine import _configure_sqlite_connection
 
 
 def test_configure_sqlite_connection_sets_wal_and_busy_timeout(tmp_path):

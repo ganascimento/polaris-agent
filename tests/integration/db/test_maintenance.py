@@ -8,8 +8,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
 
-from polaris.config import get_settings
-from polaris.db.enums import LLMProvider
+from polaris.infra.config import get_settings
+from polaris.infra.db.enums import LLMProvider
 
 _ALL_ENVS = (
     "TELEGRAM_BOT_TOKEN",
@@ -53,7 +53,7 @@ def migrated_db(data_dir):
 
 
 def test_manual_backup_creates_file_with_manual_prefix(migrated_db):
-    from polaris.db.maintenance import manual_backup
+    from polaris.infra.db.maintenance import manual_backup
 
     path = manual_backup()
     assert path.exists()
@@ -63,7 +63,7 @@ def test_manual_backup_creates_file_with_manual_prefix(migrated_db):
 
 
 def test_manual_backup_raises_when_db_missing(data_dir):
-    from polaris.db.maintenance import manual_backup
+    from polaris.infra.db.maintenance import manual_backup
 
     assert not (data_dir / "polaris.sqlite").exists()
     with pytest.raises(FileNotFoundError):
@@ -78,14 +78,14 @@ def test_manual_backup_creates_backups_dir_if_missing(migrated_db):
         backups_dir.rmdir()
     assert not backups_dir.exists()
 
-    from polaris.db.maintenance import manual_backup
+    from polaris.infra.db.maintenance import manual_backup
 
     manual_backup()
     assert backups_dir.is_dir()
 
 
 def test_restore_from_replaces_db_and_creates_pre_restore(migrated_db):
-    from polaris.db.maintenance import manual_backup, restore_from
+    from polaris.infra.db.maintenance import manual_backup, restore_from
 
     backup1 = manual_backup()
 
@@ -127,14 +127,14 @@ def test_restore_from_replaces_db_and_creates_pre_restore(migrated_db):
 
 
 def test_restore_from_raises_when_source_missing(data_dir):
-    from polaris.db.maintenance import restore_from
+    from polaris.infra.db.maintenance import restore_from
 
     with pytest.raises(FileNotFoundError):
         restore_from(data_dir / "missing.sqlite")
 
 
 def test_restore_from_handles_missing_current_db(migrated_db):
-    from polaris.db.maintenance import manual_backup, restore_from
+    from polaris.infra.db.maintenance import manual_backup, restore_from
 
     backup1 = manual_backup()
     db_path = migrated_db / "polaris.sqlite"
@@ -148,7 +148,7 @@ def test_restore_from_handles_missing_current_db(migrated_db):
 def test_rollback_one_creates_pre_rollback_and_downgrades(migrated_db):
     from alembic.runtime.migration import MigrationContext
 
-    from polaris.db.maintenance import rollback_one
+    from polaris.infra.db.maintenance import rollback_one
 
     db_path = migrated_db / "polaris.sqlite"
 
@@ -176,7 +176,7 @@ def test_rollback_one_creates_pre_rollback_and_downgrades(migrated_db):
 
 
 def test_rollback_one_raises_when_db_missing(data_dir):
-    from polaris.db.maintenance import rollback_one
+    from polaris.infra.db.maintenance import rollback_one
 
     with pytest.raises(FileNotFoundError):
         rollback_one()
@@ -184,19 +184,19 @@ def test_rollback_one_raises_when_db_missing(data_dir):
 
 def test_startup_helpers_still_importable_from_db_startup():
     """The refactor must keep run_startup_migrations + _rotate_backups visible at
-    polaris.db.startup so feature 06 tests and external callers keep working."""
-    from polaris.db.startup import _rotate_backups, run_startup_migrations  # noqa: F401
+    polaris.infra.db.startup so feature 06 tests and external callers keep working."""
+    from polaris.infra.db.startup import _rotate_backups, run_startup_migrations  # noqa: F401
 
 
 def test_alembic_config_helper_reusable(tmp_path):
-    from polaris.db.maintenance import _alembic_config
+    from polaris.infra.db.maintenance import _alembic_config
 
     cfg = _alembic_config(f"sqlite:///{tmp_path}/x.sqlite")
     assert cfg.get_main_option("sqlalchemy.url") == f"sqlite:///{tmp_path}/x.sqlite"
 
 
 def test_make_backup_helper_uses_prefix(tmp_path):
-    from polaris.db.maintenance import _make_backup
+    from polaris.infra.db.maintenance import _make_backup
 
     src = tmp_path / "src.sqlite"
     src.write_bytes(b"hello")
@@ -211,7 +211,7 @@ def test_make_backup_helper_uses_prefix(tmp_path):
 
 
 def test_make_backup_helper_does_not_overwrite_same_second(tmp_path, monkeypatch):
-    import polaris.db.maintenance as maintenance
+    import polaris.infra.db.maintenance as maintenance
 
     class FixedDatetime(datetime):
         @classmethod

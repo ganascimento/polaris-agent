@@ -16,23 +16,23 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from sqlalchemy import select
 
-from polaris.bot.handlers._payload import new_token
-from polaris.bot.handlers.callback_handler import (
+from polaris.entrypoints.bot.handlers._payload import new_token
+from polaris.entrypoints.bot.handlers.callback_handler import (
     confirm_classification,
     handle_callback,
     resolve_choice,
 )
-from polaris.bot.handlers.file_handler import classify_and_save_state
-from polaris.db import engine as _engine_module
-from polaris.db.enums import ConversationState
-from polaris.db.models.bank_transaction import BankTransactionModel
-from polaris.db.models.conversation_session import ConversationSessionModel
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
+from polaris.entrypoints.bot.handlers.file_handler import classify_and_save_state
+from polaris.infra.db import engine as _engine_module
+from polaris.infra.db.enums import ConversationState
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
+from polaris.infra.db.models.conversation_session import ConversationSessionModel
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
 
 
 def get_session():
     """Late-binding wrapper so `cli_db`'s `monkeypatch.setattr` of
-    `polaris.db.engine.get_session` reaches this call site."""
+    `polaris.infra.db.engine.get_session` reaches this call site."""
     return _engine_module.get_session()
 
 
@@ -62,7 +62,9 @@ def _patch_classifier(monkeypatch, category: str) -> None:
             confidence="high",
         )
 
-    monkeypatch.setattr("polaris.bot.handlers.file_handler.classify_file", fake_classify)
+    monkeypatch.setattr(
+        "polaris.entrypoints.bot.handlers.file_handler.classify_file", fake_classify
+    )
 
 
 def _patch_spreadsheet_parser(monkeypatch, rows) -> None:
@@ -71,9 +73,9 @@ def _patch_spreadsheet_parser(monkeypatch, rows) -> None:
     def fake_parse(*, path, original_name, session=None):
         return SpreadsheetParseResult(rows=rows, flagged=[], total_input_rows=len(rows))
 
-    monkeypatch.setattr("polaris.bot.handlers.callback_handler.parse_spreadsheet", fake_parse)
-
-
+    monkeypatch.setattr(
+        "polaris.entrypoints.bot.handlers.callback_handler.parse_spreadsheet", fake_parse
+    )
 
 
 def test_classify_saves_awaiting_state(tmp_path: Path, monkeypatch):
@@ -104,7 +106,9 @@ def test_classify_pdf_image_returns_friendly_message(tmp_path, monkeypatch):
     def fake_classify(*, path, mime_type, original_name, session=None):
         raise PdfImageError(chars_per_page=2.0, pages=4)
 
-    monkeypatch.setattr("polaris.bot.handlers.file_handler.classify_file", fake_classify)
+    monkeypatch.setattr(
+        "polaris.entrypoints.bot.handlers.file_handler.classify_file", fake_classify
+    )
 
     csv = _write_csv(tmp_path)
     reply, category = classify_and_save_state(
@@ -124,7 +128,9 @@ def test_classify_unknown_file_returns_friendly_message(tmp_path, monkeypatch):
     def fake_classify(*, path, mime_type, original_name, session=None):
         raise UnknownFileError("LLM gave up")
 
-    monkeypatch.setattr("polaris.bot.handlers.file_handler.classify_file", fake_classify)
+    monkeypatch.setattr(
+        "polaris.entrypoints.bot.handlers.file_handler.classify_file", fake_classify
+    )
 
     csv = _write_csv(tmp_path)
     reply, category = classify_and_save_state(
@@ -136,8 +142,6 @@ def test_classify_unknown_file_returns_friendly_message(tmp_path, monkeypatch):
     )
     assert category is None
     assert "identificar" in reply.lower()
-
-
 
 
 def test_confirm_spreadsheet_persists_and_resets(tmp_path, monkeypatch):
@@ -200,11 +204,11 @@ def test_confirm_spreadsheet_with_pending_does_not_finalise(tmp_path, monkeypatc
 
     # Pre-seed two templates that the planner will treat as ambiguous.
     with get_session() as session:
-        from polaris.db.enums import ExpenseKind
         from polaris.expenses.domain.fixed_expense_template import (
             FixedExpenseTemplate,
         )
         from polaris.expenses.repository import FixedExpenseTemplateRepository
+        from polaris.infra.db.enums import ExpenseKind
 
         repo = FixedExpenseTemplateRepository(session)
         for desc in ("Internet residencial", "Internet pacote pro"):
@@ -325,7 +329,7 @@ async def test_handle_callback_uses_updated_payload_for_resolution_keyboard(monk
         return "Escolha o cartão", [{"id": "card-1", "label": "Card 1"}]
 
     monkeypatch.setattr(
-        "polaris.bot.handlers.callback_handler.confirm_classification",
+        "polaris.entrypoints.bot.handlers.callback_handler.confirm_classification",
         fake_confirm,
     )
     query = MagicMock()
@@ -343,14 +347,12 @@ async def test_handle_callback_uses_updated_payload_for_resolution_keyboard(monk
     assert "➕ Cadastrar novo cartão" in labels
 
 
-
-
 def test_resolve_delta_ambiguous_pick_match_updates_template(tmp_path, monkeypatch):
-    from polaris.db.enums import ExpenseKind
     from polaris.expenses.domain.fixed_expense_template import (
         FixedExpenseTemplate,
     )
     from polaris.expenses.repository import FixedExpenseTemplateRepository
+    from polaris.infra.db.enums import ExpenseKind
 
     with get_session() as session:
         repo = FixedExpenseTemplateRepository(session)
@@ -446,15 +448,13 @@ def test_resolve_delta_ambiguous_create_new_inserts_template(tmp_path):
         assert row.default_value == Decimal("180")
 
 
-
-
 def test_resolve_statement_pick_match_assigns_entry(tmp_path):
     from datetime import date
     from uuid import uuid4
 
-    from polaris.db.enums import IngestionStatus
-    from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
-    from polaris.db.models.ingestion_log import IngestionLogModel
+    from polaris.infra.db.enums import IngestionStatus
+    from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
+    from polaris.infra.db.models.ingestion_log import IngestionLogModel
 
     with get_session() as session:
         ingestion_id = str(uuid4())

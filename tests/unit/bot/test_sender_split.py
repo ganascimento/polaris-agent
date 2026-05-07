@@ -1,4 +1,4 @@
-from polaris.bot.sender import TELEGRAM_MAX_LEN, split_for_telegram
+from polaris.entrypoints.bot.sender import TELEGRAM_MAX_LEN, split_for_telegram
 
 
 def test_short_text_returns_single_chunk():

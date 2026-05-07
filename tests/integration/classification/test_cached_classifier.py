@@ -13,8 +13,8 @@ from polaris.classification import (
     TransactionCategoryCacheRepository,
     TransactionClassifier,
 )
-from polaris.db.models.transaction_category_cache import TransactionCategoryCacheModel
-from polaris.llm import BudgetExceededError
+from polaris.infra.db.models.transaction_category_cache import TransactionCategoryCacheModel
+from polaris.infra.llm import BudgetExceededError
 
 
 def _seed(session, description, category, source, *, hit_count=0, updated_at=None):
@@ -35,8 +35,6 @@ def _stub_inner(result: ClassificationResult) -> MagicMock:
     inner = MagicMock(spec=TransactionClassifier)
     inner.classify.return_value = result
     return inner
-
-
 
 
 def test_cached_classify_hit_llm_skips_inner(integration_db_session):
@@ -85,8 +83,6 @@ def test_cached_classify_hit_increments_hit_count(integration_db_session):
     wrapper.classify("Netflix")
     row = integration_db_session.get(TransactionCategoryCacheModel, "netflix")
     assert row.hit_count == 6
-
-
 
 
 def test_cached_classify_miss_calls_inner_and_persists(integration_db_session):
@@ -156,8 +152,6 @@ def test_cached_classify_passes_few_shot_to_inner(integration_db_session):
     wrapper.classify("Uber", few_shot=examples)
     args, kwargs = inner.classify.call_args
     assert kwargs.get("few_shot") == examples
-
-
 
 
 def test_cached_classify_propagates_budget_exceeded(integration_db_session):

@@ -26,8 +26,6 @@ def test_parse_year_month_invalid_month():
         parse_year_month("2026-00")
 
 
-
-
 def test_due_date_april_15():
     assert due_date_for_month("2026-04", 15) == date(2026, 4, 15)
 

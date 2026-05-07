@@ -8,7 +8,7 @@ from polaris.conversation.domain.conversation_session import (
     Exchange,
 )
 from polaris.conversation.service import ConversationSessionService
-from polaris.db.enums import ConversationState
+from polaris.infra.db.enums import ConversationState
 
 
 def _now() -> datetime:

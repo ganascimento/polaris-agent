@@ -10,8 +10,8 @@ from loguru import logger
 
 from polaris.alerts.domain.services.formatter import AlertFormatterService
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.config import get_settings
-from polaris.llm import BudgetExceededError, StructuredOutputError
+from polaris.infra.config import get_settings
+from polaris.infra.llm import BudgetExceededError, StructuredOutputError
 
 
 @pytest.fixture(autouse=True)

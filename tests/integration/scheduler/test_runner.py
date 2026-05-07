@@ -7,8 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from loguru import logger
 
-from polaris.config import get_settings
-from polaris.scheduler import (
+from polaris.entrypoints.scheduler import (
     SchedulerAlreadyRunningError,
     registry,
     runner,
@@ -16,6 +15,7 @@ from polaris.scheduler import (
     shutdown,
     start,
 )
+from polaris.infra.config import get_settings
 
 
 @pytest.fixture(autouse=True)

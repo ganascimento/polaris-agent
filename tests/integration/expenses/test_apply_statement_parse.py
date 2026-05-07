@@ -5,12 +5,12 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.models.bank_transaction import BankTransactionModel
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
 from polaris.expenses.repository import (
     FixedExpenseEntryRepository,
 )
 from polaris.expenses.service import ExpensesService
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
 from polaris.ingestion.parsers.statement import (
     ParsedTransaction,
     StatementParseResult,

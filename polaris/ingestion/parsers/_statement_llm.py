@@ -17,8 +17,8 @@ from loguru import logger
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from polaris.llm import structured_output, with_today
-from polaris.llm.factory import get_llm
+from polaris.infra.llm import structured_output, with_today
+from polaris.infra.llm.factory import get_llm
 
 _SYSTEM_PROMPT = """Parse a Brazilian bank account statement.
 

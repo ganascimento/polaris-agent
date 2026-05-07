@@ -13,11 +13,11 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import delete
 
-from polaris.config import get_settings
-from polaris.db.models.llm_usage import LLMUsageModel
 from polaris.debate.domain.agent_message import AgentName
 from polaris.debate.domain.services.round_1 import Round1Runner
-from polaris.llm.budget import _reset_for_tests, get_budget_gate
+from polaris.infra.config import get_settings
+from polaris.infra.db.models.llm_usage import LLMUsageModel
+from polaris.infra.llm.budget import _reset_for_tests, get_budget_gate
 from tests.integration.debate._factories import make_snapshot
 from tests.integration.debate._fake_agent import make_fake_agent, make_message
 

@@ -14,11 +14,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from telegram.error import TelegramError
 
-from polaris.config import get_settings
-from polaris.db.enums import ConversationState, DebateStatus
-from polaris.db.models.conversation_session import ConversationSessionModel
-from polaris.db.models.debate_session import DebateSessionModel
-from polaris.scheduler import registry, runner
+from polaris.entrypoints.scheduler import registry, runner
+from polaris.infra.config import get_settings
+from polaris.infra.db.enums import ConversationState, DebateStatus
+from polaris.infra.db.models.conversation_session import ConversationSessionModel
+from polaris.infra.db.models.debate_session import DebateSessionModel
 
 
 @pytest.fixture(autouse=True)
@@ -49,7 +49,7 @@ def db(integration_db_session: Session, monkeypatch) -> Session:
     integration_db_session.execute(text("DELETE FROM conversation_session"))
     integration_db_session.execute(text("DELETE FROM debate_session"))
     integration_db_session.flush()
-    from polaris.db import engine as _engine_module
+    from polaris.infra.db import engine as _engine_module
 
     @contextmanager
     def fake_get_session():
@@ -61,7 +61,7 @@ def db(integration_db_session: Session, monkeypatch) -> Session:
 
 
 def _force_reload() -> None:
-    from polaris.scheduler import jobs as jobs_pkg
+    from polaris.entrypoints.scheduler import jobs as jobs_pkg
 
     importlib.reload(jobs_pkg.session_cleanup)
 
@@ -69,7 +69,7 @@ def _force_reload() -> None:
 def _patch_bot(monkeypatch, *, async_mock: AsyncMock | None = None) -> AsyncMock:
     bot = MagicMock()
     bot.send_message = async_mock or AsyncMock()
-    monkeypatch.setattr("polaris.scheduler.jobs.session_cleanup._get_bot", lambda: bot)
+    monkeypatch.setattr("polaris.entrypoints.scheduler.jobs.session_cleanup._get_bot", lambda: bot)
     return bot.send_message
 
 
@@ -141,7 +141,7 @@ def test_run_resets_and_notifies_pt_br(db: Session, monkeypatch) -> None:
     db.commit()
     _force_reload()
     send = _patch_bot(monkeypatch)
-    from polaris.scheduler.jobs.session_cleanup import run_session_cleanup
+    from polaris.entrypoints.scheduler.jobs.session_cleanup import run_session_cleanup
 
     run_session_cleanup(now=datetime.now(UTC))
 
@@ -162,7 +162,7 @@ def test_run_abandons_paused_debate(db: Session, monkeypatch) -> None:
     db.commit()
     _force_reload()
     send = _patch_bot(monkeypatch)
-    from polaris.scheduler.jobs.session_cleanup import run_session_cleanup
+    from polaris.entrypoints.scheduler.jobs.session_cleanup import run_session_cleanup
 
     run_session_cleanup(now=datetime.now(UTC))
 
@@ -177,7 +177,7 @@ def test_run_silent_running_debate(db: Session, monkeypatch) -> None:
     db.commit()
     _force_reload()
     send = _patch_bot(monkeypatch)
-    from polaris.scheduler.jobs.session_cleanup import run_session_cleanup
+    from polaris.entrypoints.scheduler.jobs.session_cleanup import run_session_cleanup
 
     run_session_cleanup(now=datetime.now(UTC))
 
@@ -201,7 +201,7 @@ def test_run_dedup_conversation_and_debate(db: Session, monkeypatch) -> None:
     db.commit()
     _force_reload()
     send = _patch_bot(monkeypatch)
-    from polaris.scheduler.jobs.session_cleanup import run_session_cleanup
+    from polaris.entrypoints.scheduler.jobs.session_cleanup import run_session_cleanup
 
     run_session_cleanup(now=datetime.now(UTC))
 
@@ -221,7 +221,7 @@ def test_run_continues_when_send_fails(db: Session, log_sink: io.StringIO, monke
     _patch_bot(monkeypatch, async_mock=fail)
 
     _force_reload()
-    from polaris.scheduler.jobs.session_cleanup import run_session_cleanup
+    from polaris.entrypoints.scheduler.jobs.session_cleanup import run_session_cleanup
 
     run_session_cleanup(now=datetime.now(UTC))
 
@@ -244,7 +244,7 @@ def test_run_idempotent(db: Session, log_sink: io.StringIO, monkeypatch) -> None
     db.commit()
     _force_reload()
     _patch_bot(monkeypatch)
-    from polaris.scheduler.jobs.session_cleanup import run_session_cleanup
+    from polaris.entrypoints.scheduler.jobs.session_cleanup import run_session_cleanup
 
     run_session_cleanup(now=datetime.now(UTC))
     log_sink.truncate(0)
@@ -264,14 +264,14 @@ def test_run_locale_en_us(db: Session, monkeypatch) -> None:
         state_payload={"awaiting": "confirm"},
     )
     db.commit()
-    from polaris.i18n.service import LocaleConfigService
+    from polaris.infra.i18n.service import LocaleConfigService
 
     LocaleConfigService(db).set("en-US")
     db.commit()
 
     _force_reload()
     send = _patch_bot(monkeypatch)
-    from polaris.scheduler.jobs.session_cleanup import run_session_cleanup
+    from polaris.entrypoints.scheduler.jobs.session_cleanup import run_session_cleanup
 
     run_session_cleanup(now=datetime.now(UTC))
 
@@ -282,7 +282,7 @@ def test_run_locale_en_us(db: Session, monkeypatch) -> None:
 def test_run_callable_directly(db: Session, monkeypatch) -> None:
     _patch_bot(monkeypatch)
     _force_reload()
-    from polaris.scheduler.jobs.session_cleanup import run_session_cleanup
+    from polaris.entrypoints.scheduler.jobs.session_cleanup import run_session_cleanup
 
     run_session_cleanup(now=datetime.now(UTC))
 
@@ -298,7 +298,7 @@ def test_run_does_nothing_when_within_ttl(db: Session, monkeypatch) -> None:
     db.commit()
     _force_reload()
     send = _patch_bot(monkeypatch)
-    from polaris.scheduler.jobs.session_cleanup import run_session_cleanup
+    from polaris.entrypoints.scheduler.jobs.session_cleanup import run_session_cleanup
 
     run_session_cleanup(now=datetime.now(UTC))
     send.assert_not_awaited()

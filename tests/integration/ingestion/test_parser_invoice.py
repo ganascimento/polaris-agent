@@ -9,8 +9,9 @@ from loguru import logger
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_usage import LLMUsageModel
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_usage import LLMUsageModel
+from polaris.infra.llm import BudgetExceededError, StructuredOutputError
 from polaris.ingestion.parsers import (
     InvoiceParseError,
     InvoiceParseResult,
@@ -18,7 +19,6 @@ from polaris.ingestion.parsers import (
     ParsedInvoiceLine,
     parse_invoice,
 )
-from polaris.llm import BudgetExceededError, StructuredOutputError
 
 
 @pytest.fixture
@@ -57,8 +57,6 @@ def _llm_invoice_output(*, header: dict, lines: list[dict]) -> MagicMock:
         m.model_dump = MagicMock(return_value=dict(line_kwargs))
         out.lines.append(m)
     return out
-
-
 
 
 def test_parse_invoice_minimal_via_llm(integration_db_session):
@@ -117,8 +115,6 @@ def test_parse_invoice_minimal_via_llm(integration_db_session):
     assert result.lines[0].last_installment_month == "2027-02"
     assert result.flagged == []
     assert result.total_input_lines == 1
-
-
 
 
 def test_parse_invoice_last_four_digits_via_heuristic_only(integration_db_session):
@@ -214,8 +210,6 @@ def test_parse_invoice_last_four_digits_no_match(integration_db_session):
             session=integration_db_session,
         )
     assert result.header.last_four_digits is None
-
-
 
 
 def test_parse_invoice_at_sight_purchase_normalizes_to_1_of_1(integration_db_session):
@@ -539,8 +533,6 @@ def test_parse_invoice_empty_lines_returns_zero_lines(integration_db_session):
     assert result.header.reference_month == "2026-05"
 
 
-
-
 def test_parse_invoice_pdftotext_failure_raises():
     with patch(
         "polaris.ingestion.parsers.invoice.extract_pdf_text",
@@ -602,8 +594,6 @@ def test_parse_invoice_llm_propagates_budget_exceeded(integration_db_session):
             )
 
 
-
-
 def test_parse_invoice_truncates_long_pdf_text(integration_db_session):
     pdf_text = "X" * 50000 + "\nVencimento 15/05/2026 final 1234\n"
     captured = {}
@@ -658,8 +648,6 @@ def test_parse_invoice_truncates_long_pdf_text(integration_db_session):
     assert isinstance(result, InvoiceParseResult)
     assert len(truncated) <= 30000 + len("... [truncated]")
     assert "[truncated]" in truncated
-
-
 
 
 def test_parse_invoice_session_owned_locally_when_not_passed(cli_db):
@@ -717,8 +705,6 @@ def test_parse_invoice_session_owned_locally_when_not_passed(cli_db):
     with Session(engine) as fresh:
         count = fresh.scalar(select(func.count()).select_from(LLMUsageModel))
     assert count >= 1
-
-
 
 
 def test_parsed_invoice_line_is_pydantic_v2():

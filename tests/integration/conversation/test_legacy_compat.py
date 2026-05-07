@@ -7,8 +7,8 @@ from polaris.conversation import (
     reset_to_idle,
     set_state,
 )
-from polaris.db.enums import ConversationState
-from polaris.db.models.conversation_session import ConversationSessionModel
+from polaris.infra.db.enums import ConversationState
+from polaris.infra.db.models.conversation_session import ConversationSessionModel
 
 
 def _now() -> datetime:

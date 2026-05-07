@@ -12,7 +12,7 @@ from polaris.alerts.domain.services.rules import _RULES
 from polaris.alerts.domain.services.triggers import AlertTrigger
 from polaris.alerts.mapper import AlertHistoryDTO
 from polaris.alerts.repository import AlertConfigRepository, AlertHistoryRepository
-from polaris.db import engine as _engine_module
+from polaris.infra.db import engine as _engine_module
 
 
 class AlertConfigService:

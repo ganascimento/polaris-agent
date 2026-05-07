@@ -9,8 +9,6 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import ExpenseKind
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
 from polaris.expenses.domain.exceptions import (
     EntryAlreadyPaidError,
     EntryNotMaterializedError,
@@ -22,6 +20,8 @@ from polaris.expenses.repository import (
     FixedExpenseTemplateRepository,
 )
 from polaris.expenses.service import ExpensesService
+from polaris.infra.db.enums import ExpenseKind
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
 from polaris.ingestion.parsers.spreadsheet import (
     ParsedFixedExpenseRow,
     SpreadsheetParseResult,

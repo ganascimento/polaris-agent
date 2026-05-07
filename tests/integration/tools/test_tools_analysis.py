@@ -9,8 +9,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import DebateStatus
 from polaris.debate.repository import DebateSessionRepository
+from polaris.infra.db.enums import DebateStatus
 from polaris.tools._schemas.analysis import (
     DeleteIncomeRecordInput,
     EvaluatePurchaseInput,
@@ -32,16 +32,12 @@ def _ctx(telegram_user_id: int = 42, locale: str = "pt-BR") -> ToolContext:
     )
 
 
-
-
 def test_migration_adds_verdict_data_column(cli_db):
     from sqlalchemy import inspect
 
     engine, _ = cli_db
     cols = {c["name"] for c in inspect(engine).get_columns("debate_session")}
     assert "verdict_data" in cols
-
-
 
 
 def test_debate_session_round_trip_with_verdict_data(cli_db):
@@ -65,8 +61,6 @@ def test_debate_session_round_trip_with_verdict_data(cli_db):
             "confidence": "medium",
             "caveats": [],
         }
-
-
 
 
 def _create_debate(
@@ -117,8 +111,6 @@ def test_list_recent_for_user_orders_by_updated_at_desc(cli_db):
         rows = repo.list_recent_for_user(telegram_user_id=42)
     # most recently created appears first
     assert rows[0].id == ids[-1]
-
-
 
 
 @pytest.fixture()
@@ -212,14 +204,10 @@ def test_delete_income_record_by_date_only(cli_db):
 
     set_handler = _build_set_monthly_income(_ctx())
     set_handler(
-        SetMonthlyIncomeInput(
-            monthly_income=Decimal("9000.00"), effective_date=date(2026, 4, 1)
-        )
+        SetMonthlyIncomeInput(monthly_income=Decimal("9000.00"), effective_date=date(2026, 4, 1))
     )
     set_handler(
-        SetMonthlyIncomeInput(
-            monthly_income=Decimal("11000.00"), effective_date=date(2026, 5, 1)
-        )
+        SetMonthlyIncomeInput(monthly_income=Decimal("11000.00"), effective_date=date(2026, 5, 1))
     )
 
     del_handler = _build_delete_income_record(_ctx())
@@ -326,7 +314,7 @@ def test_evaluate_purchase_persists_debate_before_orchestrator_call(cli_db, mock
     handler(EvaluatePurchaseInput(description="x", total_value=Decimal("100")))
 
     with Session(engine) as session:
-        from polaris.db.models.debate_session import DebateSessionModel
+        from polaris.infra.db.models.debate_session import DebateSessionModel
 
         rows = session.query(DebateSessionModel).filter_by(telegram_user_id=42).all()
     assert len(rows) == 1
@@ -367,8 +355,6 @@ def test_evaluate_purchase_uses_context_locale(cli_db, mock_orchestrator):
         # Constructor kwargs must include something derived from locale; verify via
         # inspection — but we accept any kwarg layout. Minimum: Mock was called.
         assert MockOrch.called
-
-
 
 
 def test_get_recent_decisions_default_limit_10(cli_db):
@@ -502,8 +488,6 @@ def test_get_recent_decisions_empty(cli_db):
     d = result.to_dict()
     assert d["ok"] is True
     assert d["data"]["decisions"] == []
-
-
 
 
 def test_analysis_group_registered():

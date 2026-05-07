@@ -2,7 +2,7 @@ from unittest.mock import MagicMock
 
 from typer.testing import CliRunner
 
-from polaris.cli.main import app
+from polaris.entrypoints.cli.main import app
 from polaris.users import AuthorizedUserService
 
 
@@ -65,7 +65,7 @@ def test_users_add_invalid_id_arg(cli_db):
 
 def test_users_subcommand_does_not_run_migrations(cli_db, monkeypatch):
     spy = MagicMock()
-    monkeypatch.setattr("polaris.db.startup.run_startup_migrations", spy)
+    monkeypatch.setattr("polaris.infra.db.startup.run_startup_migrations", spy)
     runner = CliRunner()
     runner.invoke(app, ["users", "list"])
     assert spy.call_count == 0

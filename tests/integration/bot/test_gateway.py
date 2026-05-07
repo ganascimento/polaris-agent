@@ -5,8 +5,8 @@ import pytest
 from loguru import logger
 from telegram import Chat, Update, User
 
-from polaris.bot import gateway, handlers
-from polaris.config import get_settings
+from polaris.entrypoints.bot import gateway, handlers
+from polaris.infra.config import get_settings
 
 
 @pytest.fixture(autouse=True)
@@ -194,7 +194,7 @@ async def test_handle_message_authorized_delegates_to_orchestrator(monkeypatch):
         captured["uid"] = uid
         return "orchestrator-output"
 
-    monkeypatch.setattr("polaris.bot.handlers.run_orchestrator", _fake)
+    monkeypatch.setattr("polaris.entrypoints.bot.handlers.run_orchestrator", _fake)
 
     await handlers.handle_message(update, ctx)
 

@@ -13,8 +13,6 @@ from alembic.config import Config
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from polaris.config import get_settings
-from polaris.db.enums import DebateStatus
 from polaris.debate import (
     AgentName,
     Confidence,
@@ -35,6 +33,8 @@ from polaris.debate import (
 )
 from polaris.debate.formatter.schema import FormattedResponse
 from polaris.debate.graph.checkpointer import _clear_singleton_for_test
+from polaris.infra.config import get_settings
+from polaris.infra.db.enums import DebateStatus
 from tests.integration.debate._factories import make_snapshot
 from tests.integration.debate._fake_agent import make_fake_agent, make_message
 
@@ -81,8 +81,6 @@ def _create_debate(factory: sessionmaker) -> str:
         return debate.id
 
 
-
-
 def test_settings_loaded_from_env(monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake")
     monkeypatch.setenv("LLM_API_KEY", "fake")
@@ -101,8 +99,6 @@ def test_get_default_timeouts_uses_settings(monkeypatch):
     t = get_default_timeouts()
     assert t.r1_total_s == 7.5
     get_settings.cache_clear()
-
-
 
 
 def test_round_1_timeout_becomes_failure():
@@ -237,8 +233,6 @@ def test_round_3_timeout_does_not_block_next_agent():
     assert elapsed < 0.4
 
 
-
-
 def _make_verdict():
     from decimal import Decimal
 
@@ -273,8 +267,6 @@ def test_formatter_timeout_falls_back():
         elapsed = time.perf_counter() - start
     assert "prosseguir" in result.lower() or "recomendaria" in result.lower()
     assert elapsed < 0.4
-
-
 
 
 def _ok_agent(agent: AgentName):

@@ -62,8 +62,6 @@ class FakeEmbedder:
         return out
 
 
-
-
 def test_shift_year_month_zero_offset():
     assert _shift_year_month("2026-05", 0) == "2026-05"
 
@@ -74,8 +72,6 @@ def test_shift_year_month_within_year():
 
 def test_shift_year_month_crosses_year_backwards():
     assert _shift_year_month("2026-02", 5) == "2025-09"
-
-
 
 
 def test_create_when_no_existing_purchase():

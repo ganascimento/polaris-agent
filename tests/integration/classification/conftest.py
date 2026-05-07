@@ -3,8 +3,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import CreditCardBrand
-from polaris.db.models.credit_card import CreditCardModel
+from polaris.infra.db.enums import CreditCardBrand
+from polaris.infra.db.models.credit_card import CreditCardModel
 
 
 @pytest.fixture()

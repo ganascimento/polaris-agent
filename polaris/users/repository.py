@@ -1,8 +1,8 @@
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from polaris.db.models.authorized_user import AuthorizedUserModel
-from polaris.db.upsert import upsert_returning_model
+from polaris.infra.db.models.authorized_user import AuthorizedUserModel
+from polaris.infra.db.upsert import upsert_returning_model
 from polaris.users.domain.authorized_user import AuthorizedUser
 from polaris.users.mapper import AuthorizedUserMapper
 

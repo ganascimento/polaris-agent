@@ -7,7 +7,6 @@ from langchain_core.tools import StructuredTool
 from loguru import logger
 from pydantic import BaseModel, ValidationError
 
-from polaris.db import engine as _engine_module
 from polaris.debate.agents.conservative import ConservativeAgent
 from polaris.debate.agents.investments import InvestmentsAgent
 from polaris.debate.agents.quality_of_life import QualityOfLifeAgent
@@ -18,8 +17,9 @@ from polaris.debate.formatter import DebateFormatter
 from polaris.debate.orchestrator import DebateOrchestrator
 from polaris.debate.repository import DebateSessionRepository
 from polaris.debate.service import SnapshotService
-from polaris.llm.budget import BudgetExceededError
-from polaris.llm.factory import get_llm
+from polaris.infra.db import engine as _engine_module
+from polaris.infra.llm.budget import BudgetExceededError
+from polaris.infra.llm.factory import get_llm
 from polaris.profile.repository import UserIncomeHistoryRepository
 from polaris.tools._schemas.analysis import (
     DeleteIncomeRecordInput,

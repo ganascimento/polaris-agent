@@ -7,8 +7,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from polaris.config import get_settings
-from polaris.scheduler import registry, runner
+from polaris.entrypoints.scheduler import registry, runner
+from polaris.infra.config import get_settings
 
 
 @pytest.fixture(autouse=True)
@@ -27,7 +27,7 @@ def _reset(monkeypatch):
 def _force_register_jobs() -> None:
     import importlib
 
-    from polaris.scheduler import jobs as jobs_pkg
+    from polaris.entrypoints.scheduler import jobs as jobs_pkg
 
     importlib.reload(jobs_pkg.morning_alerts)
     importlib.reload(jobs_pkg.evening_alerts)
@@ -64,8 +64,10 @@ def test_morning_runs_dispatcher(monkeypatch) -> None:
     def fake_ctor(session, **kw):
         return real_dispatcher
 
-    monkeypatch.setattr("polaris.scheduler.jobs.morning_alerts.AlertDispatcher", fake_ctor)
-    from polaris.scheduler.jobs.morning_alerts import run_morning_alerts
+    monkeypatch.setattr(
+        "polaris.entrypoints.scheduler.jobs.morning_alerts.AlertDispatcher", fake_ctor
+    )
+    from polaris.entrypoints.scheduler.jobs.morning_alerts import run_morning_alerts
 
     run_morning_alerts()
     assert captured.get("header") == "morning"
@@ -83,10 +85,10 @@ def test_evening_runs_dispatcher(monkeypatch) -> None:
     real_dispatcher.run = MagicMock(side_effect=lambda **kw: captured.update(kw) or _Result())
 
     monkeypatch.setattr(
-        "polaris.scheduler.jobs.morning_alerts.AlertDispatcher",
+        "polaris.entrypoints.scheduler.jobs.morning_alerts.AlertDispatcher",
         lambda session, **kw: real_dispatcher,
     )
-    from polaris.scheduler.jobs.evening_alerts import run_evening_alerts
+    from polaris.entrypoints.scheduler.jobs.evening_alerts import run_evening_alerts
 
     run_evening_alerts()
     assert captured.get("header") == "evening"
@@ -104,11 +106,11 @@ def test_monthly_materialization_decorated_callable_directly(monkeypatch) -> Non
             called["ref"] = ref
 
     monkeypatch.setattr(
-        "polaris.scheduler.jobs.monthly_materialization.ExpensesService",
+        "polaris.entrypoints.scheduler.jobs.monthly_materialization.ExpensesService",
         _Service,
     )
 
-    from polaris.scheduler.jobs.monthly_materialization import (
+    from polaris.entrypoints.scheduler.jobs.monthly_materialization import (
         run_monthly_materialization,
     )
 
@@ -120,7 +122,7 @@ def test_jobs_registered_via_scheduler_start(monkeypatch) -> None:
     monkeypatch.setenv("TIMEZONE", "UTC")
     get_settings.cache_clear()
     _force_register_jobs()
-    from polaris.scheduler import shutdown, start
+    from polaris.entrypoints.scheduler import shutdown, start
 
     start()
     try:

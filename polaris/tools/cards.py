@@ -15,8 +15,8 @@ from polaris.cards.domain.exceptions import (
 )
 from polaris.cards.repository import CreditCardRepository
 from polaris.cards.service import CardsService
-from polaris.db import engine as _engine_module
-from polaris.db.enums import CreditCardBrand, InvoiceStatus
+from polaris.infra.db import engine as _engine_module
+from polaris.infra.db.enums import CreditCardBrand, InvoiceStatus
 from polaris.tools._schemas.cards import (
     AddCardInput,
     DisableCardInput,

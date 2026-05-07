@@ -7,9 +7,9 @@ from loguru import logger
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from polaris.infra.llm import structured_output, with_today
+from polaris.infra.llm.factory import get_llm
 from polaris.ingestion.file_classifier import FileCategory
-from polaris.llm import structured_output, with_today
-from polaris.llm.factory import get_llm
 
 _SYSTEM_PROMPT = (
     "Classify the uploaded finance file as exactly one category:\n"

@@ -6,10 +6,6 @@ from sqlalchemy import asc, desc, func, select, text, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import SubscriptionSubcategory, TransactionCategory
-from polaris.db.models.bank_transaction import BankTransactionModel
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
 from polaris.expenses.domain.bank_transaction import BankTransaction
 from polaris.expenses.domain.fixed_expense_entry import FixedExpenseEntry
 from polaris.expenses.domain.fixed_expense_template import FixedExpenseTemplate
@@ -18,6 +14,10 @@ from polaris.expenses.mapper import (
     FixedExpenseEntryMapper,
     FixedExpenseTemplateMapper,
 )
+from polaris.infra.db.enums import SubscriptionSubcategory, TransactionCategory
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
 
 
 def _fold(s: str) -> str:
@@ -102,9 +102,7 @@ class FixedExpenseTemplateRepository:
             )
         ).all()
         return [
-            FixedExpenseTemplateMapper.to_entity(r)
-            for r in rows
-            if needle in _fold(r.description)
+            FixedExpenseTemplateMapper.to_entity(r) for r in rows if needle in _fold(r.description)
         ]
 
     def update_fields(
@@ -525,9 +523,7 @@ class FixedExpenseEntryRepository:
             .order_by(asc(FixedExpenseEntryModel.due_date), asc(FixedExpenseEntryModel.id))
         ).all()
         return [
-            FixedExpenseEntryMapper.to_entity(r)
-            for r in rows
-            if needle in _fold(r.description)
+            FixedExpenseEntryMapper.to_entity(r) for r in rows if needle in _fold(r.description)
         ]
 
     def find_in_month_by_description(
@@ -543,9 +539,7 @@ class FixedExpenseEntryRepository:
             .order_by(asc(FixedExpenseEntryModel.due_date), asc(FixedExpenseEntryModel.id))
         ).all()
         return [
-            FixedExpenseEntryMapper.to_entity(r)
-            for r in rows
-            if needle in _fold(r.description)
+            FixedExpenseEntryMapper.to_entity(r) for r in rows if needle in _fold(r.description)
         ]
 
     def find_in_range_by_description(
@@ -566,9 +560,7 @@ class FixedExpenseEntryRepository:
             )
         ).all()
         return [
-            FixedExpenseEntryMapper.to_entity(r)
-            for r in rows
-            if needle in _fold(r.description)
+            FixedExpenseEntryMapper.to_entity(r) for r in rows if needle in _fold(r.description)
         ]
 
     def delete(self, entry_id: str) -> None:

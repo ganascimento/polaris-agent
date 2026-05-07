@@ -7,8 +7,8 @@ import pytest
 from loguru import logger
 from sqlalchemy import create_engine, inspect
 
-from polaris.config import get_settings
-from polaris.db.startup import _rotate_backups, run_startup_migrations
+from polaris.infra.config import get_settings
+from polaris.infra.db.startup import _rotate_backups, run_startup_migrations
 
 _ALL_ENVS = (
     "TELEGRAM_BOT_TOKEN",
@@ -133,7 +133,9 @@ def test_upgrade_failure_propagates(isolated_data_dir):
 
     buffer, handler_id = _capture_logs()
     try:
-        with patch("polaris.db.startup.command.upgrade", side_effect=RuntimeError("simulated")):
+        with patch(
+            "polaris.infra.db.startup.command.upgrade", side_effect=RuntimeError("simulated")
+        ):
             with pytest.raises(RuntimeError):
                 run_startup_migrations()
     finally:

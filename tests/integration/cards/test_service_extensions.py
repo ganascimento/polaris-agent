@@ -16,11 +16,11 @@ from polaris.cards.domain.exceptions import (
     PurchaseNotFoundError,
 )
 from polaris.cards.service import CardsService
-from polaris.db.enums import CreditCardBrand, InvoiceStatus
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.enums import CreditCardBrand, InvoiceStatus
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
 
 
 def _new_id() -> str:
@@ -113,8 +113,6 @@ def _add_line(
     )
     session.flush()
     return lid
-
-
 
 
 def test_list_cards_excludes_inactive_by_default(integration_db_session: Session) -> None:
@@ -217,8 +215,6 @@ def test_resolve_card_ambiguous_last_four(integration_db_session: Session) -> No
         svc.resolve_card(last_four_digits="9999")
 
 
-
-
 def test_list_invoices_no_filter(integration_db_session: Session, ingestion_id: str) -> None:
     cid = _add_card(integration_db_session, nickname="A")
     _add_invoice(integration_db_session, card_id=cid, ingestion_id=ingestion_id, ref="2026-04")
@@ -272,8 +268,6 @@ def test_list_invoices_filter_by_reference_month(
     assert len(invoices) == 1
 
 
-
-
 def test_list_active_purchases_filters_terminated(integration_db_session: Session) -> None:
     cid = _add_card(integration_db_session, nickname="A")
     _add_purchase(integration_db_session, card_id=cid, desc="Active", last="2026-06")
@@ -291,8 +285,6 @@ def test_list_active_purchases_filter_by_card(integration_db_session: Session) -
     svc = CardsService(integration_db_session)
     actives = svc.list_active_purchases(card_id=cid_a, today=date(2026, 4, 15))
     assert len(actives) == 1 and actives[0].description == "A1"
-
-
 
 
 def test_get_purchase_history_by_id(integration_db_session: Session, ingestion_id: str) -> None:
@@ -351,8 +343,6 @@ def test_get_purchase_history_ambiguous_description(integration_db_session: Sess
     # Use AmbiguousCardError or a purchase-specific ambiguity.
     with pytest.raises(Exception):
         svc.get_purchase_history(description="Netflix", card_id=cid)
-
-
 
 
 def test_get_invoice_total_resolves_single_active_card(

@@ -2,7 +2,7 @@
 
 Phase 1 (TDD red phase): these tests assert the eventual behavior described
 in `.specs/features/42_i18n_locale/spec.md`. They are expected to fail
-against the Phase 1 stub in `polaris/i18n/translator.py` until Group 2
+against the Phase 1 stub in `polaris/infra/i18n/translator.py` until Group 2
 ships the real implementation.
 """
 
@@ -16,8 +16,8 @@ from unittest.mock import patch
 import pytest
 from loguru import logger
 
-from polaris.i18n import translator as translator_mod
-from polaris.i18n.translator import SUPPORTED_LOCALES, _load_catalog, t
+from polaris.infra.i18n import translator as translator_mod
+from polaris.infra.i18n.translator import SUPPORTED_LOCALES, _load_catalog, t
 
 
 @pytest.fixture(autouse=True)
@@ -39,16 +39,12 @@ def log_sink():
         logger.remove(sink_id)
 
 
-
-
 def test_t_resolves_category_pt_br():
     assert t("category.housing", locale="pt-BR") == "Moradia"
 
 
 def test_t_resolves_category_en_us():
     assert t("category.housing", locale="en-US") == "Housing"
-
-
 
 
 def test_t_substitutes_named_placeholders():
@@ -83,16 +79,12 @@ def test_t_returns_string_when_param_missing(log_sink):
     assert "WARNING" in output
 
 
-
-
 def test_t_uses_current_locale_when_locale_arg_omitted():
     with patch(
-        "polaris.i18n.service.LocaleConfigService.current_static",
+        "polaris.infra.i18n.service.LocaleConfigService.current_static",
         return_value="pt-BR",
     ):
         assert t("category.housing") == "Moradia"
-
-
 
 
 def test_catalog_cache_loads_once_per_locale():
@@ -109,10 +101,8 @@ def test_catalog_cache_loads_once_per_locale():
     assert "pt-BR" in cache_after_first
 
 
-
-
 def _read_catalogue(locale: str) -> dict[str, str]:
-    resource = importlib.resources.files("polaris.i18n.locales").joinpath(f"{locale}.json")
+    resource = importlib.resources.files("polaris.infra.i18n.locales").joinpath(f"{locale}.json")
     return json.loads(resource.read_text(encoding="utf-8"))
 
 
@@ -150,8 +140,6 @@ def test_pt_br_has_orchestrator_messages():
     missing_en = required - set(en_us)
     assert missing_pt == set(), f"pt-BR missing keys: {sorted(missing_pt)}"
     assert missing_en == set(), f"en-US missing keys: {sorted(missing_en)}"
-
-
 
 
 def test_supported_locales_constant_is_frozen_set_with_two_entries():

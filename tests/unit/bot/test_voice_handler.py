@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from polaris.audio import AudioTranscriptionFailedError, Transcription
+from polaris.infra.audio import AudioTranscriptionFailedError, Transcription
 
 
 def _make_voice_update(uid: int, *, voice=None, audio=None, message_text=None):
@@ -49,7 +49,7 @@ def _settings(monkeypatch, tmp_path):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake")
     monkeypatch.setenv("LLM_API_KEY", "fake")
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    from polaris.config import get_settings
+    from polaris.infra.config import get_settings
 
     get_settings.cache_clear()
     yield
@@ -58,7 +58,7 @@ def _settings(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_handle_voice_unauthorized_does_not_download(mocker):
-    from polaris.bot.handlers import voice_handler
+    from polaris.entrypoints.bot.handlers import voice_handler
 
     mocker.patch.object(voice_handler, "authorize_or_log", return_value=False)
     update, message = _make_voice_update(uid=42, voice=_voice_object())
@@ -72,7 +72,7 @@ async def test_handle_voice_unauthorized_does_not_download(mocker):
 
 @pytest.mark.asyncio
 async def test_handle_voice_rejects_long_audio(mocker):
-    from polaris.bot.handlers import voice_handler
+    from polaris.entrypoints.bot.handlers import voice_handler
 
     mocker.patch.object(voice_handler, "authorize_or_log", return_value=True)
     update, message = _make_voice_update(uid=42, voice=_voice_object(duration=400))
@@ -87,7 +87,7 @@ async def test_handle_voice_rejects_long_audio(mocker):
 
 @pytest.mark.asyncio
 async def test_handle_voice_rejects_large_file(mocker):
-    from polaris.bot.handlers import voice_handler
+    from polaris.entrypoints.bot.handlers import voice_handler
 
     mocker.patch.object(voice_handler, "authorize_or_log", return_value=True)
     big = _voice_object(duration=10, file_size=21 * 1024 * 1024)
@@ -102,7 +102,7 @@ async def test_handle_voice_rejects_large_file(mocker):
 
 @pytest.mark.asyncio
 async def test_handle_voice_high_confidence_calls_orchestrator(mocker, tmp_path):
-    from polaris.bot.handlers import voice_handler
+    from polaris.entrypoints.bot.handlers import voice_handler
 
     mocker.patch.object(voice_handler, "authorize_or_log", return_value=True)
     mocker.patch.object(
@@ -133,7 +133,7 @@ async def test_handle_voice_high_confidence_calls_orchestrator(mocker, tmp_path)
 
 @pytest.mark.asyncio
 async def test_handle_voice_low_confidence_persists_state_and_asks_confirmation(mocker, tmp_path):
-    from polaris.bot.handlers import voice_handler
+    from polaris.entrypoints.bot.handlers import voice_handler
 
     mocker.patch.object(voice_handler, "authorize_or_log", return_value=True)
     mocker.patch.object(
@@ -157,7 +157,7 @@ async def test_handle_voice_low_confidence_persists_state_and_asks_confirmation(
             return False
 
     mocker.patch(
-        "polaris.bot.handlers.voice_handler._engine_module.get_session",
+        "polaris.entrypoints.bot.handlers.voice_handler._engine_module.get_session",
         return_value=_Ctx(),
     )
 
@@ -190,7 +190,7 @@ async def test_handle_voice_low_confidence_persists_state_and_asks_confirmation(
 
 @pytest.mark.asyncio
 async def test_handle_voice_empty_transcript_fails_without_confirmation(mocker, tmp_path):
-    from polaris.bot.handlers import voice_handler
+    from polaris.entrypoints.bot.handlers import voice_handler
 
     mocker.patch.object(voice_handler, "authorize_or_log", return_value=True)
     mocker.patch.object(voice_handler.LocaleConfigService, "current_static", return_value="pt-BR")
@@ -202,7 +202,9 @@ async def test_handle_voice_empty_transcript_fails_without_confirmation(mocker, 
         ),
     )
     run_orch = mocker.patch.object(voice_handler, "run_orchestrator", new_callable=AsyncMock)
-    get_session = mocker.patch("polaris.bot.handlers.voice_handler._engine_module.get_session")
+    get_session = mocker.patch(
+        "polaris.entrypoints.bot.handlers.voice_handler._engine_module.get_session"
+    )
 
     update, message = _make_voice_update(uid=42, voice=_voice_object())
     ctx, _bot = _ptb_context(downloaded_path=tmp_path / "x.oga")
@@ -217,7 +219,7 @@ async def test_handle_voice_empty_transcript_fails_without_confirmation(mocker, 
 
 @pytest.mark.asyncio
 async def test_handle_voice_deletes_temp_file_in_finally(mocker, tmp_path):
-    from polaris.bot.handlers import voice_handler
+    from polaris.entrypoints.bot.handlers import voice_handler
 
     mocker.patch.object(voice_handler, "authorize_or_log", return_value=True)
     mocker.patch.object(
@@ -252,7 +254,7 @@ async def test_handle_voice_deletes_temp_file_in_finally(mocker, tmp_path):
 
 @pytest.mark.asyncio
 async def test_handle_voice_logs_without_transcript_text(mocker, tmp_path, caplog):
-    from polaris.bot.handlers import voice_handler
+    from polaris.entrypoints.bot.handlers import voice_handler
 
     mocker.patch.object(voice_handler, "authorize_or_log", return_value=True)
     mocker.patch.object(
@@ -298,7 +300,7 @@ async def test_handle_voice_logs_without_transcript_text(mocker, tmp_path, caplo
 
 @pytest.mark.asyncio
 async def test_handle_voice_handles_audio_message_object(mocker, tmp_path):
-    from polaris.bot.handlers import voice_handler
+    from polaris.entrypoints.bot.handlers import voice_handler
 
     mocker.patch.object(voice_handler, "authorize_or_log", return_value=True)
     mocker.patch.object(

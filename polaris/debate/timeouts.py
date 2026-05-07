@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from polaris.config import get_settings
+from polaris.infra.config import get_settings
 
 
 @dataclass(frozen=True)

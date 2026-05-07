@@ -8,7 +8,7 @@ from polaris.classification import (
     TransactionCategory,
     TransactionCategoryCacheRepository,
 )
-from polaris.db.models.transaction_category_cache import TransactionCategoryCacheModel
+from polaris.infra.db.models.transaction_category_cache import TransactionCategoryCacheModel
 
 
 def _seed(
@@ -31,8 +31,6 @@ def _seed(
         row.created_at = updated_at
     session.add(row)
     session.flush()
-
-
 
 
 def test_get_returns_none_when_missing(integration_db_session):
@@ -81,8 +79,6 @@ def test_get_is_case_sensitive(integration_db_session):
     )
     repo = TransactionCategoryCacheRepository(integration_db_session)
     assert repo.get("Netflix") is None
-
-
 
 
 def test_increment_hit_increments_count(integration_db_session):
@@ -139,8 +135,6 @@ def test_increment_hit_does_not_change_updated_at(integration_db_session):
     assert abs((persisted - earlier).total_seconds()) < 2
 
 
-
-
 def test_upsert_llm_inserts_when_missing(integration_db_session):
     repo = TransactionCategoryCacheRepository(integration_db_session)
     entry = repo.upsert_llm("netflix", TransactionCategory.subscriptions)
@@ -180,8 +174,6 @@ def test_upsert_llm_preserves_user_correction(integration_db_session):
     assert row.hit_count == 7
     assert row.category == "transport"
     assert row.source == CategoryCacheSource.user_correction
-
-
 
 
 def test_upsert_user_correction_inserts_when_missing(integration_db_session):
@@ -237,8 +229,6 @@ def test_upsert_preserves_hit_count_on_update(integration_db_session):
     repo.upsert_user_correction("uber", TransactionCategory.transport)
     row = integration_db_session.get(TransactionCategoryCacheModel, "uber")
     assert row.hit_count == 10
-
-
 
 
 def test_find_recent_corrections_ordered_desc(integration_db_session):

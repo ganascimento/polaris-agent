@@ -6,13 +6,15 @@ import pytest
 from sqlalchemy import text
 from typer.testing import CliRunner
 
-from polaris.cli.market import market_app
+from polaris.entrypoints.cli.market import market_app
 
 
 @pytest.fixture(autouse=True)
 def _patch_market_session(cli_db, monkeypatch):
     _, fake_get_session = cli_db
-    monkeypatch.setattr("polaris.cli.market.get_session", fake_get_session, raising=False)
+    monkeypatch.setattr(
+        "polaris.entrypoints.cli.market.get_session", fake_get_session, raising=False
+    )
     yield
 
 

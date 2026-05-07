@@ -21,7 +21,7 @@ from polaris.classification.taxonomy import (
     coerce_category,
     is_valid_category,
 )
-from polaris.db.enums import CategoryCacheSource, SubscriptionSubcategory, TransactionCategory
+from polaris.infra.db.enums import CategoryCacheSource, SubscriptionSubcategory, TransactionCategory
 
 __all__ = [
     "FEW_SHOT_K_DEFAULT",

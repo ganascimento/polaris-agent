@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from polaris.alerts.domain.alert_config import AlertConfig
 from polaris.alerts.domain.services.rules import AlertRule, register
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.db.models.long_term_commitment import LongTermCommitmentModel
+from polaris.infra.db.models.long_term_commitment import LongTermCommitmentModel
 
 
 class CommitmentEndingRule(AlertRule):

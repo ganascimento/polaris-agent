@@ -14,8 +14,8 @@ from polaris.alerts.domain.services.formatter import AlertFormatterService
 from polaris.alerts.domain.services.triggers import AlertTrigger
 from polaris.alerts.repository import AlertHistoryRepository
 from polaris.alerts.service import AlertCatalogService
-from polaris.config import get_settings
-from polaris.i18n.service import LocaleConfigService
+from polaris.infra.config import get_settings
+from polaris.infra.i18n.service import LocaleConfigService
 from polaris.users.repository import AuthorizedUserRepository
 
 Header = Literal["morning", "evening", "generic"]

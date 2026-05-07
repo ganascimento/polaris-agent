@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from polaris.db.enums import DebateStatus
 from polaris.debate.domain.snapshot import Snapshot
+from polaris.infra.db.enums import DebateStatus
 
 
 @dataclass

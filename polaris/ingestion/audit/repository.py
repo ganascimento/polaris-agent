@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from polaris.db.models.ingestion_log import IngestionLogModel
+from polaris.infra.db.models.ingestion_log import IngestionLogModel
 from polaris.ingestion.audit.domain import IngestionLog
 from polaris.ingestion.audit.mapper import IngestionLogMapper
 

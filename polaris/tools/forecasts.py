@@ -4,8 +4,8 @@ from langchain_core.tools import StructuredTool
 from loguru import logger
 from pydantic import ValidationError
 
-from polaris.db import engine as _engine_module
 from polaris.forecasts.service import ForecastsService
+from polaris.infra.db import engine as _engine_module
 from polaris.tools._schemas.forecasts import (
     CompareMonthsInput,
     ForecastCardFreedInput,

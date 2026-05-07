@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import func, select, text
 
-from polaris.db.models import (
+from polaris.infra.db.models import (
     AlertConfigModel,
     BankTransactionModel,
     CreditCardInvoiceModel,
@@ -12,7 +12,7 @@ from polaris.db.models import (
     IngestionLogModel,
     TransactionCategoryCacheModel,
 )
-from polaris.db.upsert import upsert, upsert_returning
+from polaris.infra.db.upsert import upsert, upsert_returning
 
 
 def _new_id() -> str:
@@ -405,10 +405,8 @@ def test_upsert_does_not_commit(integration_db_session):
     assert integration_db_session.in_transaction()
 
 
-
-
 def test_upsert_returning_model_returns_model_instance(integration_db_session):
-    from polaris.db.upsert import upsert_returning_model
+    from polaris.infra.db.upsert import upsert_returning_model
 
     row = upsert_returning_model(
         integration_db_session,
@@ -422,7 +420,7 @@ def test_upsert_returning_model_returns_model_instance(integration_db_session):
 
 
 def test_upsert_returning_model_updates_in_place(integration_db_session):
-    from polaris.db.upsert import upsert_returning_model
+    from polaris.infra.db.upsert import upsert_returning_model
 
     upsert_returning_model(
         integration_db_session,

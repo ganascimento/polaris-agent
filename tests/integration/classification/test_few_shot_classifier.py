@@ -13,9 +13,9 @@ from polaris.classification import (
     TransactionCategory,
     TransactionCategoryCacheRepository,
 )
-from polaris.config import get_settings
-from polaris.db.models.transaction_category_cache import TransactionCategoryCacheModel
-from polaris.llm import BudgetExceededError
+from polaris.infra.config import get_settings
+from polaris.infra.db.models.transaction_category_cache import TransactionCategoryCacheModel
+from polaris.infra.llm import BudgetExceededError
 
 
 def _seed(session, description, category, source, *, updated_at=None):
@@ -42,8 +42,6 @@ def _clear_settings_cache():
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
-
-
 
 
 def test_few_shot_classifier_uses_default_k_from_settings(integration_db_session):
@@ -101,8 +99,6 @@ def test_few_shot_classifier_settings_env_override(integration_db_session, monke
     )
     wrapper = FewShotEnabledClassifier(integration_db_session, inner=inner)
     assert wrapper.k == 3
-
-
 
 
 def test_few_shot_classifier_passes_examples_to_inner(integration_db_session):
@@ -312,7 +308,7 @@ def test_settings_classifier_few_shot_k_negative_invalid(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "fake")
     monkeypatch.setenv("CLASSIFIER_FEW_SHOT_K", "-1")
     get_settings.cache_clear()
-    from polaris.config.settings import Settings
+    from polaris.infra.config.settings import Settings
 
     with pytest.raises(ValidationError):
         Settings()
@@ -323,7 +319,7 @@ def test_settings_classifier_few_shot_k_above_cap_invalid(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "fake")
     monkeypatch.setenv("CLASSIFIER_FEW_SHOT_K", "100")
     get_settings.cache_clear()
-    from polaris.config.settings import Settings
+    from polaris.infra.config.settings import Settings
 
     with pytest.raises(ValidationError):
         Settings()

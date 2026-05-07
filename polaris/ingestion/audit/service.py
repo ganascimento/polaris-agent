@@ -13,7 +13,7 @@ from uuid import uuid4
 from loguru import logger
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import IngestionStatus
+from polaris.infra.db.enums import IngestionStatus
 from polaris.ingestion.audit.domain import IngestionLog
 from polaris.ingestion.audit.repository import IngestionLogRepository
 
@@ -91,7 +91,7 @@ class IngestionLogService:
 
     def _resolve_llm_model(self) -> str:
         try:
-            from polaris.llm.service import LLMConfigService
+            from polaris.infra.llm.service import LLMConfigService
 
             config = LLMConfigService(self._session).load_or_default()
             return config.model

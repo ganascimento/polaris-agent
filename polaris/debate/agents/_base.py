@@ -15,7 +15,7 @@ from polaris.debate.domain.services.confidence_guard import apply_data_quality_g
 from polaris.debate.domain.snapshot import Snapshot
 from polaris.debate.mapper import AgentMessageMapper, SnapshotMapper
 from polaris.debate.schemas.agent_message import AgentMessage as PydanticAgentMessage
-from polaris.llm import (
+from polaris.infra.llm import (
     cache_kwargs,
     cached_text_blocks,
     detect_provider,
@@ -74,9 +74,7 @@ class BaseAgent(ABC):
         # changes daily and would invalidate the prefix, so it sits in an
         # uncached block on Anthropic; non-Anthropic providers see one string.
         system_content = (
-            cached_text_blocks(
-                self.system_prompt, today_preamble(), provider=provider
-            )
+            cached_text_blocks(self.system_prompt, today_preamble(), provider=provider)
             if provider is not None
             else with_today(self.system_prompt)
         )
@@ -124,8 +122,7 @@ class BaseAgent(ABC):
 
     def _format_user_prompt(self, snapshot: Snapshot, visibility: AgentVisibility) -> str:
         return (
-            f"{self._format_snapshot_block(snapshot)}\n\n"
-            f"{self._format_dynamic_block(visibility)}"
+            f"{self._format_snapshot_block(snapshot)}\n\n{self._format_dynamic_block(visibility)}"
         )
 
     def _format_snapshot_block(self, snapshot: Snapshot) -> str:
@@ -141,12 +138,7 @@ class BaseAgent(ABC):
             f"Respond using the AgentMessage schema. "
             f"Set agent='{self.agent_name.value}', round={visibility.round}."
         )
-        return (
-            "# Prior agent messages\n"
-            f"{visibility_block}\n\n"
-            "# Instructions\n"
-            f"{instructions}"
-        )
+        return f"# Prior agent messages\n{visibility_block}\n\n# Instructions\n{instructions}"
 
     @staticmethod
     def _format_visibility(visibility: AgentVisibility) -> str:

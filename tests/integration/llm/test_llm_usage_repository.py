@@ -4,9 +4,9 @@ from unittest.mock import MagicMock
 
 from sqlalchemy import select
 
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_usage import LLMUsageModel
-from polaris.llm import LLMUsageMapper, LLMUsageRecord, LLMUsageRepository
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_usage import LLMUsageModel
+from polaris.infra.llm import LLMUsageMapper, LLMUsageRecord, LLMUsageRepository
 
 
 def _record(error: str | None = None) -> LLMUsageRecord:

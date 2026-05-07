@@ -13,10 +13,10 @@ from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from polaris.config import get_settings
-from polaris.db.enums import InvoiceStatus
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.scheduler import registry, runner
+from polaris.entrypoints.scheduler import registry, runner
+from polaris.infra.config import get_settings
+from polaris.infra.db.enums import InvoiceStatus
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
 from tests.integration.alerts.conftest import make_card, make_invoice, wipe_all
 
 
@@ -46,7 +46,7 @@ def log_sink():
 @pytest.fixture()
 def db(integration_db_session: Session, monkeypatch) -> Session:
     wipe_all(integration_db_session)
-    from polaris.db import engine as _engine_module
+    from polaris.infra.db import engine as _engine_module
 
     @contextmanager
     def fake_get_session():
@@ -62,7 +62,7 @@ def db(integration_db_session: Session, monkeypatch) -> Session:
 
 
 def _force_reload() -> None:
-    from polaris.scheduler import jobs as jobs_pkg
+    from polaris.entrypoints.scheduler import jobs as jobs_pkg
 
     importlib.reload(jobs_pkg.invoice_closing)
 
@@ -101,7 +101,7 @@ def test_run_closes_due_invoices(db: Session) -> None:
     db.commit()
 
     _force_reload()
-    from polaris.scheduler.jobs.invoice_closing import run_invoice_closing
+    from polaris.entrypoints.scheduler.jobs.invoice_closing import run_invoice_closing
 
     run_invoice_closing(today=today)
 
@@ -127,7 +127,7 @@ def test_run_idempotent_logs_no_due(db: Session, log_sink: io.StringIO) -> None:
     db.commit()
 
     _force_reload()
-    from polaris.scheduler.jobs.invoice_closing import run_invoice_closing
+    from polaris.entrypoints.scheduler.jobs.invoice_closing import run_invoice_closing
 
     run_invoice_closing(today=today)
     run_invoice_closing(today=today)
@@ -138,7 +138,7 @@ def test_run_idempotent_logs_no_due(db: Session, log_sink: io.StringIO) -> None:
 
 def test_run_callable_directly(db: Session) -> None:
     _force_reload()
-    from polaris.scheduler.jobs.invoice_closing import run_invoice_closing
+    from polaris.entrypoints.scheduler.jobs.invoice_closing import run_invoice_closing
 
     run_invoice_closing(today=date(2026, 5, 5))
 
@@ -165,7 +165,7 @@ def test_run_handles_failure_with_rollback(db: Session, log_sink: io.StringIO, m
     monkeypatch.setattr(CardsService, "close_due_invoices", boom)
 
     _force_reload()
-    from polaris.scheduler.jobs.invoice_closing import run_invoice_closing
+    from polaris.entrypoints.scheduler.jobs.invoice_closing import run_invoice_closing
 
     with pytest.raises(RuntimeError):
         run_invoice_closing(today=today)

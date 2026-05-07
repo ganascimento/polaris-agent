@@ -150,9 +150,7 @@ def _signal_cashflow_deficit_after_purchase(snapshot: Snapshot) -> bool:
     if not cashflow_months:
         return False
     monthly_impact = _monthly_purchase_impact(snapshot)
-    return any(
-        m.projected_balance_end - monthly_impact < Decimal("0") for m in cashflow_months
-    )
+    return any(m.projected_balance_end - monthly_impact < Decimal("0") for m in cashflow_months)
 
 
 def _signal_affordable_later(snapshot: Snapshot) -> bool:

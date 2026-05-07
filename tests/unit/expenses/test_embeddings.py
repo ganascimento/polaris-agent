@@ -62,8 +62,6 @@ class TestHashingEmbedder:
         assert vec[expected_idx] == pytest.approx(1.0, abs=1e-9)
 
 
-
-
 class TestCosineSimilarity:
     def test_identical_vectors(self):
         a = [1.0, 0.0, 1.0]
@@ -79,8 +77,6 @@ class TestCosineSimilarity:
     def test_length_mismatch_raises(self):
         with pytest.raises(ValueError, match="length mismatch"):
             cosine_similarity([1.0], [1.0, 0.0])
-
-
 
 
 class TestLLMEmbedder:

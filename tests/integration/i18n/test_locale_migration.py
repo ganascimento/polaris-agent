@@ -19,8 +19,8 @@ from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
-from polaris.db import models  # noqa: F401  (registers all models on Base.metadata)
-from polaris.db.base import Base
+from polaris.infra.db import models  # noqa: F401  (registers all models on Base.metadata)
+from polaris.infra.db.base import Base
 
 
 def test_locale_config_table_exists(integration_db_engine):

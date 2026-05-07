@@ -9,7 +9,7 @@ from polaris.conversation.domain.conversation_session import (
 )
 from polaris.conversation.domain.exceptions import InvalidConversationStateError
 from polaris.conversation.service import ConversationSessionService
-from polaris.db.enums import ConversationState
+from polaris.infra.db.enums import ConversationState
 
 
 def _now() -> datetime:

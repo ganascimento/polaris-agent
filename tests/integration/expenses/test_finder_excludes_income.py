@@ -13,9 +13,9 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
 from polaris.expenses.repository import FixedExpenseEntryRepository
 from polaris.forecasts.service import ForecastsService
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
 
 
 def _seed_entry(

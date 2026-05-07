@@ -5,8 +5,8 @@ from polaris.conversation.domain.conversation_session import (
     ConversationSession,
     Exchange,
 )
-from polaris.db.mapper import Mapper
-from polaris.db.models.conversation_session import ConversationSessionModel
+from polaris.infra.db.mapper import Mapper
+from polaris.infra.db.models.conversation_session import ConversationSessionModel
 
 _JSON_COLUMNS = frozenset({"state_payload", "recent_exchanges"})
 

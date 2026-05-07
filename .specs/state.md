@@ -5,6 +5,8 @@
 > **Status:** `pendente` | `tdd_phase1` | `tdd_rejected` | `em_desenvolvimento` | `concluida`
 >
 > **Convenção:** features são numeradas sequencialmente (00-75). Dependências apontam outras features pelo número (não obriga ordem numérica de execução — `/build-feature` escolhe a próxima `pendente` com dependências `concluida`). Bloco refere a [`tasks.md`](./tasks.md). Use cases referem a seções de [`use_cases.md`](./use_cases.md).
+>
+> Última feature concluída: 75 (`package_restructure`).
 
 ---
 
@@ -157,7 +159,7 @@
 
 | #   | Feature             | Status   | Depende | Use cases | Notes                                                                                                                                                                       |
 | --- | ------------------- | -------- | ------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 75  | package_restructure | pendente | 74      | —         | Reorganiza `polaris/` em `entrypoints/` (bot, cli, scheduler) + `infra/` (audio, config, db, i18n, llm, observability) + slices flat. `tools/` e `schemas/` permanecem flat. `git mv` + sed em imports; zero mudança de comportamento; suíte passa idêntica. |
+| 75  | package_restructure | concluida | 74      | —         | Reorganiza `polaris/` em `entrypoints/` (bot, cli, scheduler) + `infra/` (audio, config, db, i18n, llm, observability, integrations vazio) + slices flat. `tools/` e `schemas/` permanecem flat. `git mv` + sed em imports; zero mudança de comportamento; suíte passa idêntica. |
 
 ---
 

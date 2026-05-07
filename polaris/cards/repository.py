@@ -12,11 +12,11 @@ from polaris.cards.mapper import (
     InvoiceLineMapper,
     InvoiceMapper,
 )
-from polaris.db.enums import InvoiceStatus, SubscriptionSubcategory
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.enums import InvoiceStatus, SubscriptionSubcategory
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
 
 
 class InvoiceRepository:

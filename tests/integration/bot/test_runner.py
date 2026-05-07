@@ -7,8 +7,8 @@ from loguru import logger
 from telegram import Chat, Update
 from telegram.ext import MessageHandler, filters
 
-from polaris.bot import handlers, runner, sender
-from polaris.config import get_settings
+from polaris.entrypoints.bot import handlers, runner, sender
+from polaris.infra.config import get_settings
 
 
 @pytest.fixture(autouse=True)
@@ -114,7 +114,7 @@ async def test_handle_message_delegates_to_orchestrator(monkeypatch):
         captured["uid"] = uid
         return "orchestrator-reply"
 
-    monkeypatch.setattr("polaris.bot.handlers.run_orchestrator", _fake_orchestrator)
+    monkeypatch.setattr("polaris.entrypoints.bot.handlers.run_orchestrator", _fake_orchestrator)
 
     update = _make_update(chat_id=123)
     ctx = _make_context()
@@ -155,7 +155,7 @@ async def test_handle_message_handles_non_text_messages(monkeypatch):
         called["count"] += 1
         return "x"
 
-    monkeypatch.setattr("polaris.bot.handlers.run_orchestrator", _fake)
+    monkeypatch.setattr("polaris.entrypoints.bot.handlers.run_orchestrator", _fake)
     await handlers.handle_message(update, ctx)
     assert called["count"] == 0
     ctx.bot.send_message.assert_not_called()
@@ -212,7 +212,7 @@ def test_run_bot_logs_shutdown_message(monkeypatch, log_sink):
 
 
 def test_token_redacted_in_logs(monkeypatch, tmp_path):
-    from polaris.observability import configure_logging
+    from polaris.infra.observability import configure_logging
 
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake-x")
     monkeypatch.setenv("LLM_API_KEY", "fake")

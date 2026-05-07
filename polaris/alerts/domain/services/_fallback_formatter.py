@@ -5,7 +5,7 @@ from typing import Literal
 from loguru import logger
 
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.i18n.translator import t
+from polaris.infra.i18n.translator import t
 
 Header = Literal["morning", "evening", "generic"]
 

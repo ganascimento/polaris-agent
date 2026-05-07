@@ -299,8 +299,6 @@ def test_no_retry_on_failure():
     assert len(fake.calls) == 1
 
 
-
-
 def _create_debate_with_r1_r2(session: Session, *, r2_triggers: bool) -> str:
     repo = DebateSessionRepository(session)
     snapshot = make_snapshot()

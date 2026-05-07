@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 from polaris.alerts.domain.alert_config import AlertConfig
 from polaris.alerts.domain.services.rules import AlertRule, register
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.db.enums import InvoiceStatus
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.enums import InvoiceStatus
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
 
 
 class InvoiceClosedRule(AlertRule):

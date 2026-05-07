@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import IngestionStatus
+from polaris.infra.db.enums import IngestionStatus
 from polaris.ingestion.audit.domain import IngestionLog
 from polaris.ingestion.audit.repository import IngestionLogRepository
 

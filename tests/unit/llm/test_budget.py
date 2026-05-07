@@ -9,8 +9,8 @@ import pytest
 from langchain_core.outputs import Generation, LLMResult
 from loguru import logger
 
-from polaris.config import get_settings
-from polaris.llm.budget import (
+from polaris.infra.config import get_settings
+from polaris.infra.llm.budget import (
     BudgetExceededError,
     BudgetGate,
     BudgetGateCallbackHandler,
@@ -183,7 +183,7 @@ def test_refresh_on_month_rollover(monkeypatch):
 
     gate = BudgetGate()
     _set_loaded(gate, Decimal("1"), month=date(2026, 4, 1))
-    monkeypatch.setattr("polaris.llm.budget._current_month", lambda: date(2026, 5, 1))
+    monkeypatch.setattr("polaris.infra.llm.budget._current_month", lambda: date(2026, 5, 1))
 
     spy = MagicMock()
     gate._refresh_from_db = spy  # type: ignore[method-assign]
@@ -210,7 +210,7 @@ def test_refresh_failure_keeps_old_values(monkeypatch, log_sink):
     def broken():
         raise RuntimeError("boom")
 
-    monkeypatch.setattr("polaris.llm.budget.get_session", broken)
+    monkeypatch.setattr("polaris.infra.llm.budget.get_session", broken)
 
     gate.check_or_raise()
     assert gate._spend == Decimal("3")
@@ -229,7 +229,7 @@ def test_refresh_failure_cold_start_permissive(monkeypatch, log_sink):
     def broken():
         raise RuntimeError("boom")
 
-    monkeypatch.setattr("polaris.llm.budget.get_session", broken)
+    monkeypatch.setattr("polaris.infra.llm.budget.get_session", broken)
 
     gate = BudgetGate()
     gate.check_or_raise()
@@ -290,7 +290,7 @@ def test_callback_on_llm_end_calls_record_with_cost_estimate(monkeypatch):
     record_spy = MagicMock()
     gate.record = record_spy  # type: ignore[method-assign]
     monkeypatch.setattr(
-        "polaris.llm.budget.cost_estimate",
+        "polaris.infra.llm.budget.cost_estimate",
         MagicMock(return_value=Decimal("0.5")),
     )
 
@@ -333,7 +333,7 @@ def test_callback_on_llm_end_reuses_metadata_captured_at_start(monkeypatch):
     record_spy = MagicMock()
     gate.record = record_spy  # type: ignore[method-assign]
     monkeypatch.setattr(
-        "polaris.llm.budget.cost_estimate", MagicMock(return_value=Decimal("0.7"))
+        "polaris.infra.llm.budget.cost_estimate", MagicMock(return_value=Decimal("0.7"))
     )
 
     handler = BudgetGateCallbackHandler(gate=gate)
@@ -364,7 +364,7 @@ def test_callback_on_chat_model_start_captures_metadata(monkeypatch):
     record_spy = MagicMock()
     gate.record = record_spy  # type: ignore[method-assign]
     monkeypatch.setattr(
-        "polaris.llm.budget.cost_estimate", MagicMock(return_value=Decimal("0.3"))
+        "polaris.infra.llm.budget.cost_estimate", MagicMock(return_value=Decimal("0.3"))
     )
 
     handler = BudgetGateCallbackHandler(gate=gate)

@@ -6,11 +6,11 @@ from uuid import uuid4
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import DebateStatus
-from polaris.db.models.debate_session import DebateSessionModel
 from polaris.debate.domain.debate_session import DebateSession
 from polaris.debate.domain.snapshot import Snapshot
 from polaris.debate.mapper import DebateSessionMapper
+from polaris.infra.db.enums import DebateStatus
+from polaris.infra.db.models.debate_session import DebateSessionModel
 
 
 class DebateSessionRepository:

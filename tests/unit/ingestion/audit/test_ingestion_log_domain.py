@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from polaris.db.enums import IngestionStatus
+from polaris.infra.db.enums import IngestionStatus
 from polaris.ingestion.audit.domain import IngestionLog
 
 

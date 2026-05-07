@@ -6,7 +6,6 @@ import pytest
 from sqlalchemy.orm import Session
 
 from polaris.conversation.service import ConversationSessionService
-from polaris.db.enums import ConversationState, DebateStatus
 from polaris.debate import (
     AgentMessageMapper,
     AgentName,
@@ -18,6 +17,7 @@ from polaris.debate.domain.agent_message import (
     Confidence,
     Stance,
 )
+from polaris.infra.db.enums import ConversationState, DebateStatus
 from tests.integration.debate._factories import make_snapshot
 
 

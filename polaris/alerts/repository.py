@@ -17,9 +17,9 @@ from polaris.alerts.mapper import (
     AlertHistoryDTO,
     AlertHistoryMapper,
 )
-from polaris.db.models.alert_config import AlertConfigModel
-from polaris.db.models.alert_history import AlertHistoryModel
-from polaris.db.upsert import upsert
+from polaris.infra.db.models.alert_config import AlertConfigModel
+from polaris.infra.db.models.alert_history import AlertHistoryModel
+from polaris.infra.db.upsert import upsert
 
 
 class AlertConfigRepository:

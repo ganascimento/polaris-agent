@@ -1,8 +1,8 @@
 from datetime import datetime
 
 from polaris.conversation.domain.conversation_session import Exchange
-from polaris.i18n.translator import t
-from polaris.llm.prompt_context import today_preamble, with_today
+from polaris.infra.i18n.translator import t
+from polaris.infra.llm.prompt_context import today_preamble, with_today
 
 _CAPABILITIES = """\
 Capabilities:

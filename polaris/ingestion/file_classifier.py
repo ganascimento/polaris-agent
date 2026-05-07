@@ -8,8 +8,8 @@ from loguru import logger
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from polaris.db import engine as _engine_module
-from polaris.llm import StructuredOutputError
+from polaris.infra.db import engine as _engine_module
+from polaris.infra.llm import StructuredOutputError
 
 
 class FileCategory(str, Enum):

@@ -4,11 +4,11 @@ from langchain_core.tools import StructuredTool
 from loguru import logger
 from pydantic import BaseModel, ValidationError
 
-from polaris.db import engine as _engine_module
-from polaris.i18n.service import LocaleConfigService
-from polaris.llm.budget import get_budget_gate
-from polaris.llm.repository import LLMConfigRepository
-from polaris.llm.usage_stats import aggregate_for_month
+from polaris.infra.db import engine as _engine_module
+from polaris.infra.i18n.service import LocaleConfigService
+from polaris.infra.llm.budget import get_budget_gate
+from polaris.infra.llm.repository import LLMConfigRepository
+from polaris.infra.llm.usage_stats import aggregate_for_month
 from polaris.market.domain.catalog import KNOWN_KEYS
 from polaris.market.domain.exceptions import (
     InvalidMarketRateValueError,

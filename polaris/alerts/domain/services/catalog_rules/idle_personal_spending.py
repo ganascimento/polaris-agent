@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 from polaris.alerts.domain.alert_config import AlertConfig
 from polaris.alerts.domain.services.rules import AlertRule, register
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.db.enums import TransactionCategory
-from polaris.db.models.bank_transaction import BankTransactionModel
+from polaris.infra.db.enums import TransactionCategory
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
 
 _LEISURE_CATEGORIES = (TransactionCategory.leisure_and_personal.value,)
 

@@ -1,11 +1,11 @@
 from polaris.cards.domain.credit_card import CreditCard
 from polaris.cards.domain.credit_card_purchase import CreditCardPurchase
 from polaris.cards.domain.invoice import Invoice, InvoiceLine
-from polaris.db.mapper import Mapper
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.mapper import Mapper
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
 
 
 class InvoiceLineMapper(Mapper[CreditCardInvoiceLineModel, InvoiceLine]):

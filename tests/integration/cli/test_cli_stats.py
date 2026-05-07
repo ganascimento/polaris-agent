@@ -5,9 +5,9 @@ from unittest.mock import MagicMock
 from sqlalchemy import delete
 from typer.testing import CliRunner
 
-from polaris.cli.main import app
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_usage import LLMUsageModel
+from polaris.entrypoints.cli.main import app
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_usage import LLMUsageModel
 
 
 def _seed(
@@ -93,9 +93,11 @@ def test_stats_default_with_data_shows_top_5(cli_db):
     assert "parser_invoice" in output
     assert "parser_statement" in output
     assert "i18n_formatter" not in output
+
     # ordering: conservative > qol > inv > invoice > statement
     def pos(needle: str) -> int:
         return output.index(needle)
+
     assert (
         pos("agent_conservative")
         < pos("agent_qol")
@@ -177,7 +179,7 @@ def test_stats_by_role_empty_prints_no_calls(cli_db):
 def test_stats_budget_subcommand_uses_snapshot(cli_db, monkeypatch):
     from datetime import date
 
-    from polaris.llm.budget import BudgetSnapshot
+    from polaris.infra.llm.budget import BudgetSnapshot
 
     fake_gate = MagicMock()
     fake_gate.snapshot.return_value = BudgetSnapshot(
@@ -186,7 +188,7 @@ def test_stats_budget_subcommand_uses_snapshot(cli_db, monkeypatch):
         month=date(2026, 5, 1),
         cache_age_seconds=42,
     )
-    monkeypatch.setattr("polaris.cli.stats.get_budget_gate", lambda: fake_gate)
+    monkeypatch.setattr("polaris.entrypoints.cli.stats.get_budget_gate", lambda: fake_gate)
     runner = CliRunner()
     result = runner.invoke(app, ["stats", "budget"])
     assert result.exit_code == 0, result.output
@@ -198,7 +200,7 @@ def test_stats_budget_subcommand_uses_snapshot(cli_db, monkeypatch):
 def test_stats_budget_disabled_when_zero(cli_db, monkeypatch):
     from datetime import date
 
-    from polaris.llm.budget import BudgetSnapshot
+    from polaris.infra.llm.budget import BudgetSnapshot
 
     fake_gate = MagicMock()
     fake_gate.snapshot.return_value = BudgetSnapshot(
@@ -207,7 +209,7 @@ def test_stats_budget_disabled_when_zero(cli_db, monkeypatch):
         month=date(2026, 5, 1),
         cache_age_seconds=0,
     )
-    monkeypatch.setattr("polaris.cli.stats.get_budget_gate", lambda: fake_gate)
+    monkeypatch.setattr("polaris.entrypoints.cli.stats.get_budget_gate", lambda: fake_gate)
     runner = CliRunner()
     result = runner.invoke(app, ["stats", "budget"])
     assert result.exit_code == 0, result.output
@@ -283,7 +285,7 @@ def test_stats_errors_empty_prints_no_errors(cli_db):
 
 def test_stats_subcommand_does_not_run_migrations(cli_db, monkeypatch):
     spy = MagicMock()
-    monkeypatch.setattr("polaris.db.startup.run_startup_migrations", spy)
+    monkeypatch.setattr("polaris.infra.db.startup.run_startup_migrations", spy)
     runner = CliRunner()
     runner.invoke(app, ["stats"])
     runner.invoke(app, ["stats", "budget"])

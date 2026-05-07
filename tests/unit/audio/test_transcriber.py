@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from polaris.audio import (
+from polaris.infra.audio import (
     AudioFileNotFoundError,
     AudioTranscriptionFailedError,
     Transcription,
@@ -32,7 +32,7 @@ class FakeInfo:
 def _reset_singleton(monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake-token")
     monkeypatch.setenv("LLM_API_KEY", "fake-key")
-    from polaris.config import get_settings
+    from polaris.infra.config import get_settings
 
     get_settings.cache_clear()
     model_loader._reset_for_tests()
@@ -51,7 +51,7 @@ def audio_file(tmp_path) -> Path:
 def _patch_model(mocker, segments, info):
     fake_model = MagicMock()
     fake_model.transcribe.return_value = (iter(segments), info)
-    mocker.patch("polaris.audio.transcriber._get_model", return_value=fake_model)
+    mocker.patch("polaris.infra.audio.transcriber._get_model", return_value=fake_model)
     return fake_model
 
 
@@ -87,7 +87,7 @@ def test_transcribe_aggregates_multiple_segments(mocker, audio_file):
 
 
 def test_transcribe_raises_audio_file_not_found_when_path_missing(mocker, tmp_path):
-    spy = mocker.patch("polaris.audio.transcriber._get_model")
+    spy = mocker.patch("polaris.infra.audio.transcriber._get_model")
     with pytest.raises(AudioFileNotFoundError):
         transcriber.transcribe(tmp_path / "nope.oga")
     spy.assert_not_called()
@@ -96,7 +96,7 @@ def test_transcribe_raises_audio_file_not_found_when_path_missing(mocker, tmp_pa
 def test_transcribe_wraps_model_exception_as_transcription_failed(mocker, audio_file):
     fake_model = MagicMock()
     fake_model.transcribe.side_effect = RuntimeError("invalid format")
-    mocker.patch("polaris.audio.transcriber._get_model", return_value=fake_model)
+    mocker.patch("polaris.infra.audio.transcriber._get_model", return_value=fake_model)
 
     with pytest.raises(AudioTranscriptionFailedError) as exc_info:
         transcriber.transcribe(audio_file)

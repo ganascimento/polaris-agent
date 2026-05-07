@@ -13,8 +13,8 @@ from polaris.debate.domain.services.judge import Recommendation, Verdict
 from polaris.debate.formatter._helpers import verdict_to_prompt_dict
 from polaris.debate.formatter.prompt import _FORMATTER_SYSTEM_PROMPT
 from polaris.debate.formatter.schema import FormattedResponse
-from polaris.i18n.translator import t as i18n_t
-from polaris.llm import structured_output, with_today
+from polaris.infra.i18n.translator import t as i18n_t
+from polaris.infra.llm import structured_output, with_today
 
 _RECOMMENDATION_TO_KEY: dict[Recommendation, str] = {
     Recommendation.proceed: "formatter.fallback.proceed",

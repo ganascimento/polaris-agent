@@ -11,8 +11,9 @@ from openpyxl import Workbook
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_usage import LLMUsageModel
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_usage import LLMUsageModel
+from polaris.infra.llm import BudgetExceededError, StructuredOutputError
 from polaris.ingestion import (
     FileCategory,
     FileClassificationResult,
@@ -20,7 +21,6 @@ from polaris.ingestion import (
     UnknownFileError,
     classify_file,
 )
-from polaris.llm import BudgetExceededError, StructuredOutputError
 
 
 @pytest.fixture
@@ -51,8 +51,6 @@ def log_sink():
         yield buf
     finally:
         logger.remove(sink_id)
-
-
 
 
 def test_classify_csv_fixed_expenses_via_heuristic(fixtures_dir):
@@ -89,8 +87,6 @@ def test_classify_xlsx_fixed_expenses_via_heuristic(make_xlsx):
     assert result.category == FileCategory.fixed_expenses_spreadsheet
     assert result.reason == "heuristic_match"
     llm_mock.assert_not_called()
-
-
 
 
 def test_classify_pdf_text_invoice_via_heuristic():
@@ -142,8 +138,6 @@ def test_classify_pdf_text_bank_statement_via_heuristic():
     assert result.category == FileCategory.bank_statement
     assert result.reason == "heuristic_match"
     llm_mock.assert_not_called()
-
-
 
 
 def test_classify_pdf_image_raises_pdf_image_error(log_sink):
@@ -203,8 +197,6 @@ def test_classify_pdf_image_at_threshold_passes(integration_db_session):
                 original_name="x.pdf",
                 session=integration_db_session,
             )
-
-
 
 
 def test_classify_unknown_csv_falls_back_to_llm(fixtures_dir, integration_db_session):
@@ -280,8 +272,6 @@ def test_classify_llm_propagates_budget_exceeded(fixtures_dir, integration_db_se
     assert llm_mock.call_count == 1
 
 
-
-
 def test_classify_pdftotext_unavailable():
     with patch(
         "polaris.ingestion._pdf.subprocess.run",
@@ -321,8 +311,6 @@ def test_classify_pdftotext_called_process_error():
                 mime_type="application/pdf",
                 original_name="x.pdf",
             )
-
-
 
 
 def test_classify_session_owned_locally_when_not_passed(cli_db, fixtures_dir):
@@ -393,8 +381,6 @@ def test_classify_session_passed_in_is_not_committed_locally(
             session=integration_db_session,
         )
     assert result.category == FileCategory.bank_statement
-
-
 
 
 def test_classification_result_is_pydantic_with_required_fields():

@@ -3,8 +3,8 @@ from unittest.mock import MagicMock
 
 from telegram import Chat, Update, User
 
-from polaris.bot import gateway
-from polaris.config import get_settings
+from polaris.entrypoints.bot import gateway
+from polaris.infra.config import get_settings
 from polaris.users import AuthorizedUserService
 
 
@@ -72,7 +72,7 @@ def test_gateway_handles_db_failure_gracefully(cli_db, monkeypatch):
     def broken():
         raise RuntimeError("db down")
 
-    monkeypatch.setattr("polaris.bot.gateway.get_session", broken)
+    monkeypatch.setattr("polaris.entrypoints.bot.gateway.get_session", broken)
 
     update = _make_update(user_id=100)
     assert gateway.authorize_or_log(update) is True

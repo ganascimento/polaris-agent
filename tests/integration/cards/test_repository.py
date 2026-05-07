@@ -6,9 +6,9 @@ from sqlalchemy.orm import Session
 
 from polaris.cards.domain.invoice import Invoice, InvoiceLine
 from polaris.cards.repository import InvoiceRepository
-from polaris.db.enums import InvoiceStatus
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
+from polaris.infra.db.enums import InvoiceStatus
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
 from tests.integration.cards.conftest import make_invoice_row, make_line_row
 
 

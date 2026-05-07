@@ -5,7 +5,7 @@ from tests._helpers.telegram_mocks import mock_telegram_send
 
 def test_mock_telegram_send_default_target(monkeypatch):
     mock = mock_telegram_send(monkeypatch)
-    from polaris.bot.sender import send_message
+    from polaris.entrypoints.bot.sender import send_message
 
     assert isinstance(mock, MagicMock)
     assert send_message is mock
@@ -13,7 +13,7 @@ def test_mock_telegram_send_default_target(monkeypatch):
 
 def test_mock_telegram_send_records_calls(monkeypatch):
     mock = mock_telegram_send(monkeypatch)
-    from polaris.bot.sender import send_message
+    from polaris.entrypoints.bot.sender import send_message
 
     send_message(bot="b", chat_id=42, text="hello")
     assert mock.call_count == 1

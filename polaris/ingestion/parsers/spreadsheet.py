@@ -8,7 +8,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from polaris.db import engine as _engine_module
+from polaris.infra.db import engine as _engine_module
 from polaris.ingestion.parsers._spreadsheet_io import (
     dataframe_to_sample,
     read_tabular,

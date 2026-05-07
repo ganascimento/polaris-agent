@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from polaris.conversation.domain.exceptions import InvalidConversationStateError
-from polaris.db.enums import ConversationState
+from polaris.infra.db.enums import ConversationState
 
 STATE_TTL = timedelta(minutes=30)
 RECENT_EXCHANGES_TTL = timedelta(hours=2)

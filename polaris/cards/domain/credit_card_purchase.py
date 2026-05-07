@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from polaris.cards.domain.exceptions import InvalidPurchaseError
 from polaris.classification.taxonomy import coerce_category
-from polaris.db.enums import SubscriptionSubcategory
+from polaris.infra.db.enums import SubscriptionSubcategory
 
 
 @dataclass

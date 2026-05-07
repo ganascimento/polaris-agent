@@ -2,7 +2,7 @@
 
 Phase 1 (TDD red phase): exercise the eventual contract described in
 `.specs/features/42_i18n_locale/spec.md`. The `locale_app` Typer app is
-not (yet) registered in `polaris.cli.main.app`; tests dispatch against
+not (yet) registered in `polaris.entrypoints.cli.main.app`; tests dispatch against
 `locale_app` directly via `CliRunner`.
 """
 
@@ -13,26 +13,28 @@ from unittest.mock import MagicMock
 import pytest
 from typer.testing import CliRunner
 
-from polaris.cli.locale import locale_app
-from polaris.config import get_settings
-from polaris.i18n.domain.locale_config import LocaleConfig
-from polaris.i18n.repository import LocaleConfigRepository
-from polaris.i18n.service import LocaleConfigService
+from polaris.entrypoints.cli.locale import locale_app
+from polaris.infra.config import get_settings
+from polaris.infra.i18n.domain.locale_config import LocaleConfig
+from polaris.infra.i18n.repository import LocaleConfigRepository
+from polaris.infra.i18n.service import LocaleConfigService
 
 
 @pytest.fixture(autouse=True)
 def _patch_locale_get_session(cli_db, monkeypatch):
-    """Re-target `get_session` inside `polaris.cli.locale` to the fresh cli_db.
+    """Re-target `get_session` inside `polaris.entrypoints.cli.locale` to the fresh cli_db.
 
     The `cli_db` fixture already patches sibling CLI modules; we only need to
     extend it to the locale module without changing the shared fixture.
     """
     _, fake_get_session = cli_db
     # The Phase 2 implementation will import `get_session` at module load time
-    # in `polaris.cli.locale`; patch defensively so the test works once the
+    # in `polaris.entrypoints.cli.locale`; patch defensively so the test works once the
     # production code is filled in. `raising=False` keeps Phase 1 (where the
     # symbol does not yet exist on the module) collectable.
-    monkeypatch.setattr("polaris.cli.locale.get_session", fake_get_session, raising=False)
+    monkeypatch.setattr(
+        "polaris.entrypoints.cli.locale.get_session", fake_get_session, raising=False
+    )
     yield
 
 
@@ -117,7 +119,7 @@ def test_cli_locale_set_invalid(cli_db):
 def test_cli_locale_does_not_run_migrations(cli_db, monkeypatch):
     """Admin subcommand must NOT trigger startup migrations (notes feature 15)."""
     spy = MagicMock()
-    monkeypatch.setattr("polaris.db.startup.run_startup_migrations", spy)
+    monkeypatch.setattr("polaris.infra.db.startup.run_startup_migrations", spy)
 
     runner = CliRunner()
     runner.invoke(locale_app, ["show"])

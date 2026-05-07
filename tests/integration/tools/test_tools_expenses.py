@@ -5,7 +5,7 @@ Each test:
 2. Calls the private tool handler directly (bypassing LangChain wrappers).
 3. Asserts on the returned Result.
 
-The `cli_db` fixture patches `polaris.db.engine.get_session` to use the test
+The `cli_db` fixture patches `polaris.infra.db.engine.get_session` to use the test
 database, which is exactly what the tool handlers consume.
 
 The tests call private handlers directly, so many inputs use `model_construct`
@@ -22,14 +22,14 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import (
+from polaris.infra.db.enums import (
     ExpenseKind,
     IngestionStatus,
 )
-from polaris.db.models.bank_transaction import BankTransactionModel
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
-from polaris.db.models.ingestion_log import IngestionLogModel
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
+from polaris.infra.db.models.ingestion_log import IngestionLogModel
 from polaris.tools._schemas.expenses import (
     AddExpenseTemplateInput,
     AddOneShotExpenseInput,
@@ -150,8 +150,6 @@ def _bank_tx_row(
     return m
 
 
-
-
 def test_list_expenses_returns_current_month(cli_db):
     engine, _ = cli_db
     with Session(engine) as session:
@@ -250,9 +248,7 @@ def test_list_expenses_month_totals_independent_of_filter(cli_db):
         {"paid_only": True, "unpaid_only": False},
         {"paid_only": False, "unpaid_only": True},
     ):
-        args = ListExpensesInput.model_construct(
-            reference_month="2026-04", category=None, **filt
-        )
+        args = ListExpensesInput.model_construct(reference_month="2026-04", category=None, **filt)
         result = _list_expenses(args)
         assert result.ok
         totals = result.data["month_totals"]
@@ -302,8 +298,6 @@ def test_list_expenses_excludes_legacy_income_entries_from_entries_and_totals(cl
     assert Decimal(totals["total_paid_value"]) == Decimal("2500")
     assert Decimal(totals["total_unpaid_value"]) == Decimal("0")
     assert Decimal(totals["total_value"]) == Decimal("2500")
-
-
 
 
 def test_mark_expense_paid_by_id(cli_db):
@@ -384,8 +378,6 @@ def test_mark_expense_paid_no_match(cli_db):
     assert result.error.code == ResultCode.not_found
 
 
-
-
 def test_update_expense_value(cli_db):
     engine, _ = cli_db
     entry_id = None
@@ -406,8 +398,6 @@ def test_update_expense_value(cli_db):
     assert result.ok
     assert result.data["old_value"] == "30.00"
     assert result.data["new_value"] == "35.90"
-
-
 
 
 def test_add_expense_template_creates(cli_db):
@@ -455,8 +445,6 @@ def test_add_expense_template_duplicate_rejects(cli_db):
     assert second.error.code == ResultCode.invalid_args
 
 
-
-
 def test_update_expense_template_partial_fields(cli_db):
     # First create a template
     _add_expense_template(
@@ -482,8 +470,6 @@ def test_update_expense_template_partial_fields(cli_db):
     assert result.ok
     assert result.data["default_value"] == "95.00"
     assert result.data["old"]["default_value"] == "80.00"
-
-
 
 
 def test_disable_expense_template_requires_confirm(cli_db):
@@ -573,8 +559,6 @@ def test_disable_expense_template_cascades_unpaid_entries(cli_db):
     assert rows[0].reference_month == "2026-04"
 
 
-
-
 def test_add_one_shot_expense_no_template(cli_db):
     args = AddOneShotExpenseInput.model_construct(
         description="Compra esporadica",
@@ -587,8 +571,6 @@ def test_add_one_shot_expense_no_template(cli_db):
     assert result.data["template_id"] is None
     assert result.data["description"] == "Compra esporadica"
     assert result.data["reference_month"] == "2026-04"
-
-
 
 
 def test_list_expense_templates_excludes_inactive_by_default(cli_db):
@@ -748,8 +730,6 @@ def test_full_chat_flow_import_update_list_templates(cli_db):
     assert by_desc["Agua"]["default_value"] == "289.32"
 
 
-
-
 def test_get_expense_history_orders_by_month_desc(cli_db):
     engine, _ = cli_db
     with Session(engine) as session:
@@ -775,8 +755,6 @@ def test_get_expense_history_orders_by_month_desc(cli_db):
     months = [e["reference_month"] for e in result.data["entries"]]
     # repo orders by reference_month DESC
     assert months == sorted(months, reverse=True)
-
-
 
 
 def test_get_transactions_filters_by_category(cli_db):
@@ -895,8 +873,6 @@ def test_get_transactions_pagination(cli_db):
     assert len(result.data["transactions"]) == 1
     assert result.data["total_count"] == 3
     assert result.data["has_more"] is True
-
-
 
 
 def test_get_spend_by_category_current_month(cli_db):

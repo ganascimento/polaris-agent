@@ -15,8 +15,8 @@ from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, text
 
 from polaris.alerts.domain.catalog import ALERT_CATALOG
-from polaris.db import models  # noqa: F401  (registers all models on Base.metadata)
-from polaris.db.base import Base
+from polaris.infra.db import models  # noqa: F401  (registers all models on Base.metadata)
+from polaris.infra.db.base import Base
 
 
 def _alembic_config(url: str) -> Config:

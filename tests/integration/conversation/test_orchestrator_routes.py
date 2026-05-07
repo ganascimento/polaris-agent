@@ -11,8 +11,8 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 
 from polaris.conversation.orchestrator import run_orchestrator
-from polaris.db.enums import LLMProvider
-from polaris.llm.service import LLMConfigService
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.llm.service import LLMConfigService
 from polaris.tools.envelope import Result
 from polaris.tools.registry import TOOL_GROUPS
 
@@ -78,7 +78,7 @@ async def test_classifier_fallback_runs_in_system_without_caching(cli_db, monkey
     silently cached as if it were a successful classification."""
     from polaris.conversation.service import ConversationSessionService
     from polaris.conversation.tool_group_cache import get_cached_group
-    from polaris.db import engine as _engine_module
+    from polaris.infra.db import engine as _engine_module
 
     marker = _make_marker_tool("system")
     original_get_tools = TOOL_GROUPS["system"].get_tools
@@ -111,9 +111,7 @@ async def test_classifier_fallback_runs_in_system_without_caching(cli_db, monkey
 
         # Cache must be empty so the next turn reclassifies.
         with _engine_module.get_session() as session:
-            cached = get_cached_group(
-                ConversationSessionService(session), 4242, now=_now()
-            )
+            cached = get_cached_group(ConversationSessionService(session), 4242, now=_now())
         assert cached is None
     finally:
         TOOL_GROUPS["system"].get_tools = original_get_tools

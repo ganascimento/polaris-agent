@@ -21,21 +21,21 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from polaris.classification import normalize_description
-from polaris.db.enums import (
+from polaris.infra.db.enums import (
     CreditCardBrand,
     ExpenseKind,
     IngestionStatus,
     InvoiceStatus,
 )
-from polaris.db.models.bank_transaction import BankTransactionModel
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
-from polaris.db.models.ingestion_log import IngestionLogModel
-from polaris.db.models.transaction_category_cache import TransactionCategoryCacheModel
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
+from polaris.infra.db.models.ingestion_log import IngestionLogModel
+from polaris.infra.db.models.transaction_category_cache import TransactionCategoryCacheModel
 from polaris.tools._schemas.expenses import CorrectTransactionCategoryInput
 from polaris.tools.envelope import ResultCode
 from polaris.tools.expenses import _correct_transaction_category
@@ -219,8 +219,6 @@ def _correct_args(
         new_category=new_category,
         propagate_to_template=propagate_to_template,
     )
-
-
 
 
 def test_correct_category_bank_transaction(cli_db):

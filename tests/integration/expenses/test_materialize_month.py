@@ -5,14 +5,14 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import ExpenseKind
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
 from polaris.expenses.domain.fixed_expense_template import FixedExpenseTemplate
 from polaris.expenses.repository import (
     FixedExpenseEntryRepository,
     FixedExpenseTemplateRepository,
 )
 from polaris.expenses.service import ExpensesService
+from polaris.infra.db.enums import ExpenseKind
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
 
 
 def _seed_template(
@@ -46,7 +46,7 @@ def _seed_template(
         # The dataclass disallows setting `disabled_at` without `active=False`,
         # but the upsert path went through with `active=True` first via
         # __post_init__. Re-flag in DB.
-        from polaris.db.models.fixed_expense_template import (
+        from polaris.infra.db.models.fixed_expense_template import (
             FixedExpenseTemplateModel,
         )
 
@@ -204,7 +204,7 @@ def test_caller_commit_persists(integration_db_session: Session):
 def test_long_term_active_creates_entry(integration_db_session: Session):
     from uuid import uuid4
 
-    from polaris.db.models.long_term_commitment import LongTermCommitmentModel
+    from polaris.infra.db.models.long_term_commitment import LongTermCommitmentModel
 
     cid = str(uuid4())
     integration_db_session.add(
@@ -234,10 +234,10 @@ def test_long_term_active_creates_entry(integration_db_session: Session):
 
 @pytest.mark.usefixtures("cli_db")
 def test_run_monthly_materialization_creates_session_and_commits():
-    from polaris.db import engine as _engine_module
-    from polaris.scheduler.jobs.monthly_materialization import (
+    from polaris.entrypoints.scheduler.jobs.monthly_materialization import (
         run_monthly_materialization,
     )
+    from polaris.infra.db import engine as _engine_module
 
     with _engine_module.get_session() as session:
         _seed_template(session, description="Aluguel")
@@ -252,10 +252,10 @@ def test_run_monthly_materialization_creates_session_and_commits():
 
 @pytest.mark.usefixtures("cli_db")
 def test_run_monthly_materialization_rolls_back_on_exception(monkeypatch):
-    from polaris.db import engine as _engine_module
-    from polaris.scheduler.jobs.monthly_materialization import (
+    from polaris.entrypoints.scheduler.jobs.monthly_materialization import (
         run_monthly_materialization,
     )
+    from polaris.infra.db import engine as _engine_module
 
     with _engine_module.get_session() as session:
         _seed_template(session, description="Aluguel")

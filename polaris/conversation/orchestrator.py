@@ -27,13 +27,13 @@ from polaris.conversation.tool_group_cache import (
     get_cached_group,
     set_cached_group,
 )
-from polaris.db import engine as _engine_module
-from polaris.db.enums import ConversationState
-from polaris.i18n.service import LocaleConfigService
-from polaris.i18n.translator import t
-from polaris.llm.budget import BudgetExceededError
-from polaris.llm.cache import cache_kwargs, cached_text_blocks
-from polaris.llm.factory import get_active_provider, get_llm
+from polaris.infra.db import engine as _engine_module
+from polaris.infra.db.enums import ConversationState
+from polaris.infra.i18n.service import LocaleConfigService
+from polaris.infra.i18n.translator import t
+from polaris.infra.llm.budget import BudgetExceededError
+from polaris.infra.llm.cache import cache_kwargs, cached_text_blocks
+from polaris.infra.llm.factory import get_active_provider, get_llm
 from polaris.tools.envelope import Result, ResultCode
 from polaris.tools.registry import TOOL_GROUPS, ToolContext, get_group
 
@@ -146,14 +146,10 @@ async def run_orchestrator(
                 else:
                     cached = get_cached_group(service, telegram_user_id, now=effective_now)
                     if cached is None:
-                        classified = await _classify_group(
-                            message, locale, recent, effective_now
-                        )
+                        classified = await _classify_group(message, locale, recent, effective_now)
                         if classified is not None:
                             cached = classified
-                            set_cached_group(
-                                service, telegram_user_id, cached, now=effective_now
-                            )
+                            set_cached_group(service, telegram_user_id, cached, now=effective_now)
                             # Release the SQLite write lock before _execute_in_group
                             # runs the (potentially long) tool-using LLM loop, so the
                             # usage callback (thread pool) can persist its row.

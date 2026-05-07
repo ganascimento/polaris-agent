@@ -12,8 +12,8 @@ from polaris.alerts.domain.services._date_utils import (
 )
 from polaris.alerts.domain.services.rules import AlertRule, register
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
 
 
 class InstallmentFreedNextRule(AlertRule):

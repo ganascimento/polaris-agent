@@ -4,9 +4,9 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.models.bank_transaction import BankTransactionModel
 from polaris.expenses.domain.bank_transaction import BankTransaction
 from polaris.expenses.repository import BankTransactionRepository
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
 
 
 def _entity(

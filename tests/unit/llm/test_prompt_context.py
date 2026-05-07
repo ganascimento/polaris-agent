@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from polaris.llm.prompt_context import today_preamble, with_today
+from polaris.infra.llm.prompt_context import today_preamble, with_today
 
 
 def test_today_preamble_uses_provided_now():

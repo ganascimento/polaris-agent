@@ -10,8 +10,8 @@ from polaris.alerts.domain.catalog import get_catalog_entry
 from polaris.alerts.domain.exceptions import UnknownAlertError
 from polaris.alerts.repository import AlertConfigRepository
 from polaris.alerts.service import AlertConfigService
-from polaris.db.models.alert_config import AlertConfigModel
-from polaris.db.models.alert_history import AlertHistoryModel
+from polaris.infra.db.models.alert_config import AlertConfigModel
+from polaris.infra.db.models.alert_history import AlertHistoryModel
 
 
 def _wipe(session) -> None:

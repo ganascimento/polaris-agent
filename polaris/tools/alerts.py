@@ -7,7 +7,7 @@ from pydantic import BaseModel, ValidationError
 from polaris.alerts.domain.catalog import ALERT_CATALOG
 from polaris.alerts.domain.exceptions import UnknownAlertError
 from polaris.alerts.service import AlertConfigService
-from polaris.db import engine as _engine_module
+from polaris.infra.db import engine as _engine_module
 from polaris.tools._schemas.alerts import (
     DisableAlertInput,
     EnableAlertInput,

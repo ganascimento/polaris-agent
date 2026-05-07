@@ -10,9 +10,9 @@ from langchain_core.outputs import Generation, LLMResult
 from loguru import logger
 from sqlalchemy import func, select
 
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_usage import LLMUsageModel
-from polaris.llm.usage_callback import UsageCallbackHandler
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_usage import LLMUsageModel
+from polaris.infra.llm.usage_callback import UsageCallbackHandler
 
 
 @pytest.fixture()
@@ -32,7 +32,7 @@ def patch_session(monkeypatch, integration_db_engine):
         finally:
             session.close()
 
-    monkeypatch.setattr("polaris.llm.usage_callback.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.infra.llm.usage_callback.get_session", fake_get_session)
     yield integration_db_engine
 
     with Session(bind=integration_db_engine) as cleanup:
@@ -101,7 +101,7 @@ def test_on_llm_error_persists_error_record(patch_session):
 
 def test_callback_uses_cost_estimate(patch_session, monkeypatch):
     spy = MagicMock(return_value=Decimal("0.999"))
-    monkeypatch.setattr("polaris.llm.usage_callback.cost_estimate", spy)
+    monkeypatch.setattr("polaris.infra.llm.usage_callback.cost_estimate", spy)
 
     handler = UsageCallbackHandler()
     rid = uuid4()
@@ -189,7 +189,7 @@ def test_callback_persist_failure_does_not_raise(monkeypatch, log_sink):
     def broken_session():
         raise RuntimeError("db down")
 
-    monkeypatch.setattr("polaris.llm.usage_callback.get_session", broken_session)
+    monkeypatch.setattr("polaris.infra.llm.usage_callback.get_session", broken_session)
 
     handler = UsageCallbackHandler()
     rid = uuid4()

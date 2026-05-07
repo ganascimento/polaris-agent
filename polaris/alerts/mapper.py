@@ -3,9 +3,9 @@ from datetime import datetime
 from typing import Any
 
 from polaris.alerts.domain.alert_config import AlertConfig
-from polaris.db.mapper import Mapper
-from polaris.db.models.alert_config import AlertConfigModel
-from polaris.db.models.alert_history import AlertHistoryModel
+from polaris.infra.db.mapper import Mapper
+from polaris.infra.db.models.alert_config import AlertConfigModel
+from polaris.infra.db.models.alert_history import AlertHistoryModel
 
 
 class AlertConfigMapper(Mapper[AlertConfigModel, AlertConfig]):

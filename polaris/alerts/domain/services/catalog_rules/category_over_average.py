@@ -14,8 +14,8 @@ from polaris.alerts.domain.services._date_utils import (
 )
 from polaris.alerts.domain.services.rules import AlertRule, register
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.db.models.bank_transaction import BankTransactionModel
 from polaris.expenses.repository import BankTransactionRepository
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
 
 
 class CategoryOverAverageRule(AlertRule):

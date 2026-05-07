@@ -76,8 +76,6 @@ class FakeEmbedder:
         return [self.mapping[t] for t in texts]
 
 
-
-
 def test_duplicate_via_external_id():
     moment = datetime(2026, 4, 28, 10, 0, tzinfo=UTC)
     parsed = _parsed("Cinema", value=Decimal("-50"), occurred_at=moment, external_id="X1")
@@ -127,8 +125,6 @@ def test_new_transaction_when_no_existing():
         embedder=FakeEmbedder({}),
     )
     assert decisions[0].action == "new_transaction"
-
-
 
 
 def test_match_to_entry_when_unique_candidate():

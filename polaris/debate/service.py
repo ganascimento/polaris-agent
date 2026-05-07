@@ -12,7 +12,6 @@ from polaris.cards.repository import (
     InvoiceRepository,
 )
 from polaris.conversation.service import ConversationSessionService
-from polaris.db.enums import ConversationState, DebateStatus
 from polaris.debate.agents._base import BaseAgent
 from polaris.debate.domain.services.missing_info_aggregator import (
     MissingInfoAggregator,
@@ -48,6 +47,7 @@ from polaris.expenses.repository import (
     FixedExpenseTemplateRepository,
 )
 from polaris.forecasts._helpers import first_day_of_month, iter_months, last_day_of_month
+from polaris.infra.db.enums import ConversationState, DebateStatus
 from polaris.market.repository import MarketRateRepository
 from polaris.profile.repository import UserIncomeHistoryRepository
 
@@ -501,8 +501,8 @@ class DebateService:
         checkpointer=None,
         timeouts=None,
     ):
-        from polaris.db.engine import get_session
         from polaris.debate.graph.builder import build_debate_graph
+        from polaris.infra.db.engine import get_session
 
         debate = self._repo.load(debate_id)
         if debate is None:

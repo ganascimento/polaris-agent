@@ -31,8 +31,8 @@ from polaris.cards.repository import (
     CreditCardRepository,
     InvoiceRepository,
 )
-from polaris.db.enums import CreditCardBrand, InvoiceStatus
 from polaris.expenses._embeddings import HashingEmbedder
+from polaris.infra.db.enums import CreditCardBrand, InvoiceStatus
 from polaris.ingestion.parsers.invoice import (
     InvoiceParseResult,
     ParsedInvoiceHeader,
@@ -76,7 +76,6 @@ class CardsService:
             invoice.close(today)
             self._invoices.save(invoice)
         return invoices
-
 
     def list_cards(self, *, include_inactive: bool = False) -> list[CreditCard]:
         return self._cards.list_all(include_inactive=include_inactive)

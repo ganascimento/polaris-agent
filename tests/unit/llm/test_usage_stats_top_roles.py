@@ -1,4 +1,4 @@
-from polaris.llm.usage_stats import top_roles_by_cost
+from polaris.infra.llm.usage_stats import top_roles_by_cost
 
 
 def _aggregated(by_role: dict) -> dict:

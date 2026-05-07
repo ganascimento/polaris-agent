@@ -3,8 +3,8 @@ from decimal import Decimal
 
 from sqlalchemy import delete, select
 
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_usage import LLMUsageModel
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_usage import LLMUsageModel
 from tests._helpers.llm_usage import seed_llm_usage
 
 

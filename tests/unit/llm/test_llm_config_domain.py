@@ -2,8 +2,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from polaris.db.enums import LLMProvider
-from polaris.llm.domain.llm_config import LLMConfig
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.llm.domain.llm_config import LLMConfig
 
 
 def _now() -> datetime:

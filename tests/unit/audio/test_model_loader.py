@@ -3,8 +3,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from polaris.audio import model_loader
-from polaris.config import get_settings
+from polaris.infra.audio import model_loader
+from polaris.infra.config import get_settings
 
 
 @pytest.fixture(autouse=True)

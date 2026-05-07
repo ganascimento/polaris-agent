@@ -12,7 +12,7 @@ from polaris.alerts.domain.alert_config import AlertConfig
 from polaris.alerts.domain.catalog import get_catalog_entry
 from polaris.alerts.domain.services.rules import _RULES
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.db.enums import (
+from polaris.infra.db.enums import (
     ExpenseKind,
     InvoiceStatus,
     SubscriptionSubcategory,
@@ -40,8 +40,6 @@ def _config(alert_id: str, *, thresholds: dict | None = None) -> AlertConfig:
         thresholds=thresholds if thresholds is not None else spec.default_thresholds,
         updated_at=datetime.now(UTC),
     )
-
-
 
 
 class TestBillsDueToday:
@@ -103,8 +101,6 @@ class TestBillsDueToday:
             assert "value" in t.payload
 
 
-
-
 class TestOverdueUnpaid:
     def test_does_not_fire_when_all_paid(self, clean_db: Session) -> None:
         today = date(2026, 5, 15)
@@ -150,8 +146,6 @@ class TestOverdueUnpaid:
         for t in triggers:
             assert t.alert_id == "overdue_unpaid"
             assert t.payload["days_overdue"] >= 1
-
-
 
 
 class TestLowBalance:
@@ -211,8 +205,6 @@ class TestLowBalance:
             today=today,
         )
         assert triggers == []
-
-
 
 
 class TestInvoiceAboveAverage:
@@ -316,8 +308,6 @@ class TestInvoiceAboveAverage:
         assert triggers == []
 
 
-
-
 class TestCategoryOverAverage:
     def test_fires_when_mtd_above_avg_threshold(self, clean_db: Session) -> None:
         today = date(2026, 5, 15)
@@ -377,8 +367,6 @@ class TestCategoryOverAverage:
         assert all(t.payload["category"] != TransactionCategory.food.value for t in triggers)
 
 
-
-
 class TestIdlePersonalSpending:
     def test_fires_when_no_leisure_in_window(self, clean_db: Session) -> None:
         today = date(2026, 5, 15)
@@ -418,8 +406,6 @@ class TestIdlePersonalSpending:
             today=today,
         )
         assert triggers == []
-
-
 
 
 class TestNewSubscription:
@@ -484,8 +470,6 @@ class TestNewSubscription:
         assert triggers == []
 
 
-
-
 class TestSubscriptionOverlimit:
     def test_does_not_fire_when_day_is_not_first(self, clean_db: Session) -> None:
         today = date(2026, 5, 2)
@@ -544,8 +528,6 @@ class TestSubscriptionOverlimit:
         assert triggers == []
 
 
-
-
 class TestInstallmentFreedNext:
     def test_fires_when_installment_ends_this_month(self, clean_db: Session) -> None:
         today = date(2026, 5, 10)
@@ -585,8 +567,6 @@ class TestInstallmentFreedNext:
         rule = _RULES["installment_freed_next"]
         triggers = rule.evaluate(clean_db, config=_config("installment_freed_next"), today=today)
         assert triggers == []
-
-
 
 
 class TestSurplusStreak:
@@ -640,8 +620,6 @@ class TestSurplusStreak:
             today=today,
         )
         assert triggers == []
-
-
 
 
 class TestCommitmentEnding:
@@ -701,8 +679,6 @@ class TestCommitmentEnding:
         assert triggers == []
 
 
-
-
 class TestInvoiceClosed:
     def test_fires_for_invoice_closed_today(self, clean_db: Session) -> None:
         today = date(2026, 5, 5)
@@ -757,8 +733,6 @@ class TestInvoiceClosed:
         rule = _RULES["invoice_closed"]
         triggers = rule.evaluate(clean_db, config=_config("invoice_closed"), today=today)
         assert triggers == []
-
-
 
 
 def test_alert_trigger_is_frozen_dataclass() -> None:

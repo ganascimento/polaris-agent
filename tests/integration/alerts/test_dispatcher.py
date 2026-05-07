@@ -14,7 +14,7 @@ from telegram.error import TelegramError
 
 from polaris.alerts.domain.services.dispatcher import AlertDispatcher, AlertDispatchResult
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.config import get_settings
+from polaris.infra.config import get_settings
 from tests.integration.alerts.conftest import make_entry
 
 
@@ -188,7 +188,7 @@ def test_run_persists_history_on_send_failure(
 
 def test_run_uses_active_locale(seeded_config: Session, monkeypatch) -> None:
     _add_authorized_user(seeded_config, 12345)
-    from polaris.i18n.service import LocaleConfigService
+    from polaris.infra.i18n.service import LocaleConfigService
 
     LocaleConfigService(seeded_config).set("en-US")
     seeded_config.flush()

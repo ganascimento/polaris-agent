@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from polaris.alerts.service import AlertConfigService
-from polaris.db.enums import (
+from polaris.infra.db.enums import (
     CreditCardBrand,
     ExpenseKind,
     IngestionStatus,
@@ -19,14 +19,14 @@ from polaris.db.enums import (
     LongTermCategory,
     SubscriptionSubcategory,
 )
-from polaris.db.models.bank_transaction import BankTransactionModel
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
-from polaris.db.models.ingestion_log import IngestionLogModel
-from polaris.db.models.long_term_commitment import LongTermCommitmentModel
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
+from polaris.infra.db.models.ingestion_log import IngestionLogModel
+from polaris.infra.db.models.long_term_commitment import LongTermCommitmentModel
 
 
 def _new_id() -> str:

@@ -4,10 +4,10 @@ from unittest.mock import MagicMock
 
 from sqlalchemy import func, select
 
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_config import LLMConfigModel
-from polaris.llm import LLMConfigRepository
-from polaris.llm.domain.llm_config import LLMConfig
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_config import LLMConfigModel
+from polaris.infra.llm import LLMConfigRepository
+from polaris.infra.llm.domain.llm_config import LLMConfig
 
 
 def _now() -> datetime:
@@ -69,10 +69,10 @@ def test_save_twice_updates_timestamp(integration_db_session):
 
 
 def test_save_uses_upsert_helper(integration_db_session, monkeypatch):
-    from polaris.llm import repository as repo_mod
+    from polaris.infra.llm import repository as repo_mod
 
     spy = MagicMock(wraps=repo_mod.upsert_returning_model)
-    monkeypatch.setattr("polaris.llm.repository.upsert_returning_model", spy)
+    monkeypatch.setattr("polaris.infra.llm.repository.upsert_returning_model", spy)
 
     LLMConfigRepository(integration_db_session).save(_cfg())
 

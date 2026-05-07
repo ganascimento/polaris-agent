@@ -13,17 +13,17 @@ from polaris.classification import (
     apply_subscription_subcategory_to_template,
 )
 from polaris.classification.subscription import _LLMSubscriptionOutput
-from polaris.db.enums import (
+from polaris.expenses.repository import FixedExpenseTemplateRepository
+from polaris.infra.db.enums import (
     CreditCardBrand,
     ExpenseKind,
     LLMProvider,
     SubscriptionSubcategory,
 )
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
-from polaris.expenses.repository import FixedExpenseTemplateRepository
-from polaris.llm import BudgetExceededError, LLMConfigService, StructuredOutputError
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
+from polaris.infra.llm import BudgetExceededError, LLMConfigService, StructuredOutputError
 
 
 @pytest.fixture(autouse=True)
@@ -83,8 +83,6 @@ def _seed_purchase(
     )
     session.flush()
     return pid
-
-
 
 
 def test_classify_subscription_streaming(integration_db_session):
@@ -180,8 +178,6 @@ def test_classify_subscription_uses_canonical_function_role(integration_db_sessi
     assert args[0] == "subscription_subcategorizer"
 
 
-
-
 def test_apply_to_template_writes_subcategory(integration_db_session):
     tid = _seed_template(integration_db_session, description="Netflix", category="subscriptions")
     output = _LLMSubscriptionOutput(
@@ -266,8 +262,6 @@ def test_apply_to_template_does_not_write_when_not_subscription(integration_db_s
     assert row.subscription_subcategory is None
 
 
-
-
 def test_apply_to_purchase_writes_subcategory(integration_db_session):
     pid = _seed_purchase(integration_db_session, description="Spotify", category="subscriptions")
     output = _LLMSubscriptionOutput(
@@ -297,8 +291,6 @@ def test_apply_to_purchase_handles_missing(integration_db_session):
         )
     assert result.source == "fallback"
     struct_mock.assert_not_called()
-
-
 
 
 def test_template_repo_set_subscription_subcategory_writes(integration_db_session):

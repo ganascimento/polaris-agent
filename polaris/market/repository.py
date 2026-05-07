@@ -6,8 +6,8 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from polaris.db.models.market_rate import MarketRateModel
-from polaris.db.upsert import upsert, upsert_returning_model
+from polaris.infra.db.models.market_rate import MarketRateModel
+from polaris.infra.db.upsert import upsert, upsert_returning_model
 from polaris.market.domain.market_rate import MarketRate
 from polaris.market.mapper import MarketRateMapper
 

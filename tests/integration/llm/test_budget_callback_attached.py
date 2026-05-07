@@ -1,8 +1,8 @@
 import pytest
 
-from polaris.config import get_settings
-from polaris.db.enums import LLMProvider
-from polaris.llm import (
+from polaris.infra.config import get_settings
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.llm import (
     BudgetGateCallbackHandler,
     LLMConfigService,
     UsageCallbackHandler,

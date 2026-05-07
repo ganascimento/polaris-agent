@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
 
-from polaris.db.models.authorized_user import AuthorizedUserModel
+from polaris.infra.db.models.authorized_user import AuthorizedUserModel
 from polaris.users import AuthorizedUser, AuthorizedUserRepository
 
 

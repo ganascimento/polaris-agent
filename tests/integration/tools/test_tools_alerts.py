@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from polaris.db.models.alert_history import AlertHistoryModel
+from polaris.infra.db.models.alert_history import AlertHistoryModel
 from polaris.tools._schemas.alerts import (
     DisableAlertInput,
     EnableAlertInput,

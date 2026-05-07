@@ -14,9 +14,9 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import ExpenseKind
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
+from polaris.infra.db.enums import ExpenseKind
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
 from polaris.tools._schemas.expenses import (
     DeleteOneShotExpenseInput,
     FindEntriesByDescriptionInput,
@@ -129,9 +129,7 @@ def test_delete_one_shot_refuses_template_backed_entry(cli_db):
     engine, _ = cli_db
     with Session(engine) as session:
         tpl = _seed_template(session, description="Aluguel")
-        e = _seed_entry(
-            session, description="Aluguel", reference_month="2026-05", template=tpl
-        )
+        e = _seed_entry(session, description="Aluguel", reference_month="2026-05", template=tpl)
         eid = e.id
         session.commit()
 

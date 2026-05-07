@@ -1,7 +1,7 @@
 import pytest
 
-from polaris.db.enums import LLMProvider
-from polaris.llm.defaults import default_model_for
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.llm.defaults import default_model_for
 
 
 def test_default_model_for_openai():

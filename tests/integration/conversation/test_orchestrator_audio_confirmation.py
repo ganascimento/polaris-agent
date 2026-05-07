@@ -8,9 +8,9 @@ import pytest
 
 from polaris.conversation.orchestrator import run_orchestrator
 from polaris.conversation.service import ConversationSessionService
-from polaris.db.enums import ConversationState, LLMProvider
-from polaris.db.models.conversation_session import ConversationSessionModel
-from polaris.llm.service import LLMConfigService
+from polaris.infra.db.enums import ConversationState, LLMProvider
+from polaris.infra.db.models.conversation_session import ConversationSessionModel
+from polaris.infra.llm.service import LLMConfigService
 
 
 def _now() -> datetime:

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from polaris.db.enums import IngestionStatus
+from polaris.infra.db.enums import IngestionStatus
 
 
 @dataclass

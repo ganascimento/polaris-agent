@@ -15,7 +15,7 @@ from polaris.alerts.domain.services.rules import _RULES
 from polaris.alerts.domain.services.triggers import AlertTrigger
 from polaris.alerts.repository import AlertConfigRepository
 from polaris.alerts.service import AlertCatalogService, AlertConfigService
-from polaris.db.enums import TransactionCategory
+from polaris.infra.db.enums import TransactionCategory
 from tests.integration.alerts.conftest import make_bank_tx, make_entry
 
 
@@ -134,7 +134,7 @@ def test_evaluate_does_not_persist_to_alert_history(seeded_config: Session) -> N
 
     from sqlalchemy import select
 
-    from polaris.db.models.alert_history import AlertHistoryModel
+    from polaris.infra.db.models.alert_history import AlertHistoryModel
 
     rows = seeded_config.scalars(select(AlertHistoryModel)).all()
     assert rows == []

@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from polaris.db.enums import ExpenseKind, SubscriptionSubcategory, TransactionCategory
+from polaris.infra.db.enums import ExpenseKind, SubscriptionSubcategory, TransactionCategory
 
 _MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 

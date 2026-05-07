@@ -6,12 +6,12 @@ from uuid import uuid4
 
 import pytest
 
-from polaris.db.enums import CreditCardBrand, IngestionStatus, InvoiceStatus
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
-from polaris.db.models.ingestion_log import IngestionLogModel
+from polaris.infra.db.enums import CreditCardBrand, IngestionStatus, InvoiceStatus
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.models.ingestion_log import IngestionLogModel
 from polaris.tools._schemas.cards import (
     AddCardInput,
     DisableCardInput,
@@ -126,8 +126,6 @@ def _add_purchase_row(
     return pid
 
 
-
-
 def test_list_cards_excludes_inactive_by_default(populate_db) -> None:
     session, _ = populate_db
     _add_card_row(session, nickname="Active")
@@ -151,8 +149,6 @@ def test_list_cards_include_inactive(populate_db) -> None:
     result = _list_cards(ListCardsInput(include_inactive=True))
     nicknames = {c["nickname"] for c in result.to_dict()["data"]["cards"]}
     assert nicknames == {"Active", "Inactive"}
-
-
 
 
 def test_add_card_creates(populate_db) -> None:
@@ -188,8 +184,6 @@ def test_add_card_duplicate_last_four(populate_db) -> None:
     d = result.to_dict()
     assert d["ok"] is False
     assert d["error"]["code"] == ResultCode.invalid_args.value
-
-
 
 
 def test_disable_card_requires_confirm(populate_db) -> None:
@@ -248,8 +242,6 @@ def test_disable_card_does_not_cascade(populate_db) -> None:
     assert len(invoices.to_dict()["data"]["invoices"]) == 1
 
 
-
-
 def test_list_invoices_no_filter(populate_db) -> None:
     session, ingestion_id = populate_db
     cid = _add_card_row(session, nickname="A")
@@ -294,8 +286,6 @@ def test_list_invoices_filter_by_status(populate_db) -> None:
     assert invoices[0]["reference_month"] == "2026-04"
 
 
-
-
 def test_list_purchases_active_filters_terminated(populate_db) -> None:
     session, _ = populate_db
     cid = _add_card_row(session, nickname="A")
@@ -334,8 +324,6 @@ def test_list_purchases_active_remaining_calculation(populate_db) -> None:
     assert p["installments_remaining"] == 13
     assert p["installments_paid"] == 0
     assert p["installments_paid"] + p["installments_remaining"] == p["installments_total"]
-
-
 
 
 def test_get_purchase_history_by_id(populate_db) -> None:
@@ -379,8 +367,6 @@ def test_get_purchase_history_not_found(populate_db) -> None:
     d = result.to_dict()
     assert d["ok"] is False
     assert d["error"]["code"] == ResultCode.not_found.value
-
-
 
 
 def test_get_invoice_total_single_card_no_id(populate_db) -> None:

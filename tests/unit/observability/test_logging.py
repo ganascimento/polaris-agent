@@ -3,8 +3,8 @@ import time
 import pytest
 from loguru import logger
 
-from polaris.config import get_settings
-from polaris.observability.logging import configure_logging
+from polaris.infra.config import get_settings
+from polaris.infra.observability.logging import configure_logging
 
 _ALL_ENVS = (
     "TELEGRAM_BOT_TOKEN",

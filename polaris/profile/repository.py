@@ -4,7 +4,7 @@ from decimal import Decimal
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from polaris.db.models.user_income_history import UserIncomeHistoryModel
+from polaris.infra.db.models.user_income_history import UserIncomeHistoryModel
 from polaris.profile.domain import IncomeRecord
 
 

@@ -43,8 +43,6 @@ def test_llm_classifier_output_rejects_missing_confidence():
         _LLMClassifierOutput.model_validate({"category": "housing"})
 
 
-
-
 def test_few_shot_example_is_frozen():
     ex = FewShotExample(description="netflix", category=TransactionCategory.subscriptions)
     with pytest.raises(ValidationError):
@@ -60,8 +58,6 @@ def test_few_shot_example_accepts_valid_fields():
 def test_few_shot_example_rejects_invalid_category():
     with pytest.raises(ValidationError):
         FewShotExample(description="x", category="bogus")  # type: ignore[arg-type]
-
-
 
 
 def test_build_system_prompt_includes_all_11_categories():

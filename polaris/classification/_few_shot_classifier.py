@@ -4,7 +4,7 @@ from polaris.classification._cached_classifier import CachedTransactionClassifie
 from polaris.classification._few_shot import build_few_shot
 from polaris.classification.repository import TransactionCategoryCacheRepository
 from polaris.classification.service import ClassificationResult
-from polaris.config import get_settings
+from polaris.infra.config import get_settings
 
 
 class FewShotEnabledClassifier:

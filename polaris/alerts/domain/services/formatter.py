@@ -12,8 +12,8 @@ from polaris.alerts.domain.services._fallback_formatter import (
     format_triggers_fallback,
 )
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.config import get_settings
-from polaris.llm import (
+from polaris.infra.config import get_settings
+from polaris.infra.llm import (
     BudgetExceededError,
     StructuredOutputError,
     get_llm,

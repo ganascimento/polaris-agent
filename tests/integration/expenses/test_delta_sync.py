@@ -4,9 +4,9 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
 from polaris.expenses.repository import FixedExpenseTemplateRepository
 from polaris.expenses.service import ExpensesService
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
 from polaris.ingestion.parsers.spreadsheet import (
     ParsedFixedExpenseRow,
     SpreadsheetParseResult,
@@ -106,8 +106,8 @@ def test_apply_delta_returns_pending_question_for_ambiguous(
     integration_db_session: Session,
 ):
     repo = FixedExpenseTemplateRepository(integration_db_session)
-    from polaris.db.enums import ExpenseKind
     from polaris.expenses.domain.fixed_expense_template import FixedExpenseTemplate
+    from polaris.infra.db.enums import ExpenseKind
 
     repo.upsert(
         FixedExpenseTemplate(

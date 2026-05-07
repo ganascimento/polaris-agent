@@ -3,8 +3,8 @@ from unittest.mock import MagicMock
 import pytest
 from typer.testing import CliRunner
 
-from polaris.cli.main import app
-from polaris.config import get_settings
+from polaris.entrypoints.cli.main import app
+from polaris.infra.config import get_settings
 
 
 @pytest.fixture()
@@ -14,8 +14,8 @@ def cli_env(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "x")
     # Root callback runs configure_logging() which would create the log file
     # via loguru's file sink — making the "missing file" branch unreachable.
-    monkeypatch.setattr("polaris.observability.configure_logging", lambda **kw: None)
-    monkeypatch.setattr("polaris.observability.logging.configure_logging", lambda **kw: None)
+    monkeypatch.setattr("polaris.infra.observability.configure_logging", lambda **kw: None)
+    monkeypatch.setattr("polaris.infra.observability.logging.configure_logging", lambda **kw: None)
     get_settings.cache_clear()
     yield tmp_path
     get_settings.cache_clear()
@@ -60,7 +60,7 @@ def test_logs_view_missing_file_exits_1(cli_env):
 
 def test_logs_view_lnav_missing_exits_1(cli_env, monkeypatch):
     _make_log(cli_env)
-    monkeypatch.setattr("polaris.cli.logs.shutil.which", lambda name: None)
+    monkeypatch.setattr("polaris.entrypoints.cli.logs.shutil.which", lambda name: None)
     runner = CliRunner()
     result = runner.invoke(app, ["logs", "view"])
     assert result.exit_code == 1, result.output
@@ -69,10 +69,10 @@ def test_logs_view_lnav_missing_exits_1(cli_env, monkeypatch):
 
 def test_logs_view_invokes_execvp_with_lnav_and_path(cli_env, monkeypatch):
     log_path = _make_log(cli_env)
-    monkeypatch.setattr("polaris.cli.logs.shutil.which", lambda name: "/usr/bin/lnav")
+    monkeypatch.setattr("polaris.entrypoints.cli.logs.shutil.which", lambda name: "/usr/bin/lnav")
     recorded: list = []
     monkeypatch.setattr(
-        "polaris.cli.logs.os.execvp",
+        "polaris.entrypoints.cli.logs.os.execvp",
         lambda file, args: recorded.append((file, list(args))),
     )
     runner = CliRunner()
@@ -92,7 +92,7 @@ def test_logs_tail_invokes_execvp_with_tail_minus_F(cli_env, monkeypatch):
     log_path = _make_log(cli_env)
     recorded: list = []
     monkeypatch.setattr(
-        "polaris.cli.logs.os.execvp",
+        "polaris.entrypoints.cli.logs.os.execvp",
         lambda file, args: recorded.append((file, list(args))),
     )
     runner = CliRunner()
@@ -103,12 +103,12 @@ def test_logs_tail_invokes_execvp_with_tail_minus_F(cli_env, monkeypatch):
 
 def test_logs_subcommand_does_not_run_migrations(cli_env, monkeypatch):
     spy = MagicMock()
-    monkeypatch.setattr("polaris.db.startup.run_startup_migrations", spy)
+    monkeypatch.setattr("polaris.infra.db.startup.run_startup_migrations", spy)
     monkeypatch.setattr(
-        "polaris.cli.logs.os.execvp",
+        "polaris.entrypoints.cli.logs.os.execvp",
         lambda file, args: None,
     )
-    monkeypatch.setattr("polaris.cli.logs.shutil.which", lambda name: "/usr/bin/lnav")
+    monkeypatch.setattr("polaris.entrypoints.cli.logs.shutil.which", lambda name: "/usr/bin/lnav")
     _make_log(cli_env)
     runner = CliRunner()
     runner.invoke(app, ["logs", "path"])

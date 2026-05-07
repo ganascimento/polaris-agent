@@ -6,7 +6,7 @@ from polaris.cards.domain.exceptions import (
     InvoiceAlreadyClosedError,
     InvoiceNotReadyToCloseError,
 )
-from polaris.db.enums import InvoiceStatus
+from polaris.infra.db.enums import InvoiceStatus
 
 
 @dataclass

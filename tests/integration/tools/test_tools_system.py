@@ -11,11 +11,11 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_usage import LLMUsageModel
-from polaris.llm.budget import _reset_for_tests as _reset_budget_gate
-from polaris.llm.domain.llm_config import LLMConfig
-from polaris.llm.repository import LLMConfigRepository
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_usage import LLMUsageModel
+from polaris.infra.llm.budget import _reset_for_tests as _reset_budget_gate
+from polaris.infra.llm.domain.llm_config import LLMConfig
+from polaris.infra.llm.repository import LLMConfigRepository
 from polaris.tools._schemas.system import (
     GetLlmConfigInput,
     GetLlmStatsInput,
@@ -157,8 +157,6 @@ def test_set_locale_invalid_returns_invalid_args(cli_db):
     assert d["error"]["code"] == ResultCode.invalid_args.value
 
 
-
-
 def test_system_group_registered_with_seven_tools():
     from polaris.tools.registry import get_group
 
@@ -177,10 +175,8 @@ def test_system_group_registered_with_seven_tools():
     }
 
 
-
-
 def test_aggregate_for_month_zero_when_empty(cli_db):
-    from polaris.llm.usage_stats import aggregate_for_month
+    from polaris.infra.llm.usage_stats import aggregate_for_month
 
     engine, _ = cli_db
     with Session(engine) as session:
@@ -190,7 +186,7 @@ def test_aggregate_for_month_zero_when_empty(cli_db):
 
 
 def test_aggregate_for_month_groups_by_role_and_model(cli_db):
-    from polaris.llm.usage_stats import aggregate_for_month
+    from polaris.infra.llm.usage_stats import aggregate_for_month
 
     engine, _ = cli_db
     now = datetime.now(UTC)
@@ -228,7 +224,7 @@ def test_aggregate_for_month_groups_by_role_and_model(cli_db):
 
 
 def test_aggregate_for_month_counts_errors(cli_db):
-    from polaris.llm.usage_stats import aggregate_for_month
+    from polaris.infra.llm.usage_stats import aggregate_for_month
 
     engine, _ = cli_db
     now = datetime.now(UTC)

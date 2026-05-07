@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from polaris.classification._normalization import normalize_description
-from polaris.db.enums import SubscriptionSubcategory
-from polaris.llm import StructuredOutputError, get_llm, structured_output, with_today
+from polaris.infra.db.enums import SubscriptionSubcategory
+from polaris.infra.llm import StructuredOutputError, get_llm, structured_output, with_today
 
 
 class _LLMSubscriptionOutput(BaseModel):

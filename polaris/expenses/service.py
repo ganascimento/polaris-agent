@@ -8,7 +8,6 @@ from loguru import logger
 from sqlalchemy.orm import Session
 
 from polaris.classification.taxonomy import coerce_category
-from polaris.db.enums import ExpenseKind, SubscriptionSubcategory, TransactionCategory
 from polaris.expenses._embeddings import Embedder, HashingEmbedder
 from polaris.expenses.domain.bank_transaction import BankTransaction
 from polaris.expenses.domain.exceptions import (
@@ -39,6 +38,7 @@ from polaris.expenses.repository import (
     FixedExpenseEntryRepository,
     FixedExpenseTemplateRepository,
 )
+from polaris.infra.db.enums import ExpenseKind, SubscriptionSubcategory, TransactionCategory
 from polaris.ingestion.parsers.spreadsheet import (
     ParsedFixedExpenseRow,
     SpreadsheetParseResult,

@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 
 from polaris.conversation.domain.conversation_session import ConversationSession
 from polaris.conversation.mapper import ConversationSessionMapper
-from polaris.db.models.conversation_session import ConversationSessionModel
+from polaris.infra.db.models.conversation_session import ConversationSessionModel
 
 
 class ConversationSessionRepository:

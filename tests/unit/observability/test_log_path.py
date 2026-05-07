@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from polaris.config import get_settings
+from polaris.infra.config import get_settings
 
 
 def test_current_log_path_uses_data_dir(monkeypatch):
@@ -9,7 +9,7 @@ def test_current_log_path_uses_data_dir(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "x")
     get_settings.cache_clear()
     try:
-        from polaris.observability import current_log_path
+        from polaris.infra.observability import current_log_path
 
         assert current_log_path() == Path("/tmp/polaris-cli-logs/logs/polaris.log")
     finally:
@@ -22,7 +22,7 @@ def test_current_log_path_does_not_create_dir(monkeypatch, tmp_path):
     monkeypatch.setenv("LLM_API_KEY", "x")
     get_settings.cache_clear()
     try:
-        from polaris.observability import current_log_path
+        from polaris.infra.observability import current_log_path
 
         path = current_log_path()
         assert path == tmp_path / "logs" / "polaris.log"

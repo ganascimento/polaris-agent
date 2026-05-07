@@ -197,8 +197,6 @@ def test_no_retry_on_invalid():
     assert len(fake.calls) == 1
 
 
-
-
 def _decision_request():
     return DecisionRequest(
         description="Notebook Dell XPS",

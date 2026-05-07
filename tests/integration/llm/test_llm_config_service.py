@@ -5,11 +5,11 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy import func, select
 
-from polaris.config import get_settings
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_config import LLMConfigModel
-from polaris.llm import LLMConfigRepository, LLMConfigService
-from polaris.llm.domain.llm_config import LLMConfig
+from polaris.infra.config import get_settings
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_config import LLMConfigModel
+from polaris.infra.llm import LLMConfigRepository, LLMConfigService
+from polaris.infra.llm.domain.llm_config import LLMConfig
 
 
 @pytest.fixture(autouse=True)
@@ -96,6 +96,6 @@ def test_save_does_not_commit(integration_db_session, monkeypatch):
 
 
 def test_service_does_not_import_model():
-    content = Path("polaris/llm/service.py").read_text()
+    content = Path("polaris/infra/llm/service.py").read_text()
     assert "LLMConfigModel" not in content
-    assert "polaris.db.models" not in content
+    assert "polaris.infra.db.models" not in content

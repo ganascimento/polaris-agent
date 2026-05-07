@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import IngestionStatus
-from polaris.db.models.ingestion_log import IngestionLogModel
+from polaris.infra.db.enums import IngestionStatus
+from polaris.infra.db.models.ingestion_log import IngestionLogModel
 from polaris.ingestion.audit.service import IngestionLogService
 
 
@@ -78,7 +78,7 @@ def test_record_falls_back_to_unknown_on_config_failure(
     def boom(self):
         raise RuntimeError("no config")
 
-    monkeypatch.setattr("polaris.llm.service.LLMConfigService.load_or_default", boom)
+    monkeypatch.setattr("polaris.infra.llm.service.LLMConfigService.load_or_default", boom)
     log = IngestionLogService(integration_db_session).record(
         uploaded_file_ref="/tmp/x.csv",
         parsed_count=1,

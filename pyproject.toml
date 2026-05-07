@@ -38,14 +38,14 @@ dev = [
 ]
 
 [project.scripts]
-polaris = "polaris.cli.main:app"
+polaris = "polaris.entrypoints.cli.main:app"
 
 [tool.setuptools.packages.find]
 include = ["polaris*"]
 exclude = ["tests*", "migrations*"]
 
 [tool.setuptools.package-data]
-"polaris.i18n.locales" = ["*.json"]
+"polaris.infra.i18n.locales" = ["*.json"]
 
 [tool.ruff]
 line-length = 100

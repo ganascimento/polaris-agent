@@ -20,11 +20,11 @@ from pydantic import BaseModel
 from polaris.conversation.orchestrator import run_orchestrator
 from polaris.conversation.service import ConversationSessionService
 from polaris.conversation.tool_group_cache import set_cached_group
-from polaris.db.enums import LLMProvider
-from polaris.db.models.conversation_session import ConversationSessionModel
-from polaris.db.models.llm_usage import LLMUsageModel
-from polaris.llm.budget import BudgetExceededError
-from polaris.llm.service import LLMConfigService
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.conversation_session import ConversationSessionModel
+from polaris.infra.db.models.llm_usage import LLMUsageModel
+from polaris.infra.llm.budget import BudgetExceededError
+from polaris.infra.llm.service import LLMConfigService
 from polaris.tools.envelope import Result, ResultCode
 from polaris.tools.registry import TOOL_GROUPS
 
@@ -125,8 +125,6 @@ def _patch_llm(monkeypatch, fake: _FakeLLM) -> _FakeLLM:
         lambda role: fake,
     )
     return fake
-
-
 
 
 @pytest.mark.asyncio

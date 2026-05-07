@@ -1,6 +1,6 @@
 import pytest
 
-from polaris.observability.redaction import redact
+from polaris.infra.observability.redaction import redact
 
 _LITERAL_SECRETS = {
     "telegram": "12345678:ABCDEFGHIJabcdefghijABCDEFGHIJABCDEF",

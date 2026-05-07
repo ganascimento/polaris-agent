@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from polaris.db.models.market_rate import MarketRateModel
+from polaris.infra.db.models.market_rate import MarketRateModel
 from polaris.market.domain.exceptions import (
     InvalidMarketRateValueError,
     UnknownMarketRateError,

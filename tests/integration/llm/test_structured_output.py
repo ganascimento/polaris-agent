@@ -10,7 +10,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from loguru import logger
 from pydantic import BaseModel, Field, ValidationError
 
-from polaris.llm import (
+from polaris.infra.llm import (
     BudgetExceededError,
     StructuredOutputError,
     astructured_output,

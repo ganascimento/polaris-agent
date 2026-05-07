@@ -11,8 +11,9 @@ from openpyxl import Workbook
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_usage import LLMUsageModel
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_usage import LLMUsageModel
+from polaris.infra.llm import BudgetExceededError, StructuredOutputError
 from polaris.ingestion.parsers import (
     ParsedFixedExpenseRow,
     SpreadsheetParseError,
@@ -20,7 +21,6 @@ from polaris.ingestion.parsers import (
     parse_spreadsheet,
 )
 from polaris.ingestion.parsers._spreadsheet_io import dataframe_to_sample
-from polaris.llm import BudgetExceededError, StructuredOutputError
 
 
 @pytest.fixture
@@ -48,8 +48,6 @@ def _llm_output(rows: list[dict]) -> MagicMock:
     for row, kwargs in zip(out.rows, rows):
         row.model_dump = MagicMock(return_value=dict(kwargs))
     return out
-
-
 
 
 def test_parse_simple_csv_with_header(fixtures_dir, integration_db_session):
@@ -134,8 +132,6 @@ def test_parse_csv_no_header(fixtures_dir, integration_db_session):
     assert len(result.rows) == 2
 
 
-
-
 def test_parse_xlsx_via_openpyxl(tmp_path, integration_db_session):
     wb = Workbook()
     ws = wb.active
@@ -169,8 +165,6 @@ def test_parse_ods_via_odf(tmp_path, integration_db_session):
     ):
         result = parse_spreadsheet(path=p, original_name="g.ods", session=integration_db_session)
     assert len(result.rows) == 1
-
-
 
 
 def test_parse_value_with_currency_prefix(fixtures_dir, integration_db_session):
@@ -284,8 +278,6 @@ def test_parse_empty_description_flags_row(fixtures_dir, integration_db_session)
     assert result.flagged[0]["field"] == "description"
 
 
-
-
 def test_parse_empty_csv_raises(fixtures_dir):
     with pytest.raises(SpreadsheetParseError, match="empty"):
         parse_spreadsheet(
@@ -307,8 +299,6 @@ def test_parse_unsupported_extension_raises(tmp_path):
     p.write_text("anything")
     with pytest.raises(SpreadsheetParseError, match="unsupported extension"):
         parse_spreadsheet(path=p, original_name="x.txt")
-
-
 
 
 def test_parse_llm_returns_empty_rows(fixtures_dir, integration_db_session):
@@ -388,8 +378,6 @@ def test_parse_total_input_rows_reflects_dataframe_length(fixtures_dir, integrat
     assert result.total_input_rows == 2
 
 
-
-
 def test_parse_session_owned_locally_when_not_passed(cli_db, fixtures_dir):
     """When session=None, parse_spreadsheet must open its own session, allow
     the LLM callback to write a llm_usage row and commit it before returning.
@@ -434,8 +422,6 @@ def test_parse_session_owned_locally_when_not_passed(cli_db, fixtures_dir):
     assert count >= 1
 
 
-
-
 def test_dataframe_to_sample_truncates_long_input():
     # 30 very long rows → max_rows isn't exceeded but max_chars is, forcing the
     # `[truncated]` cut. Each line is well over 200 chars so we definitely
@@ -465,8 +451,6 @@ def test_dataframe_to_sample_includes_more_rows_truncated_marker():
     assert "20 more rows truncated" in sample
 
 
-
-
 def test_parse_logs_flagged_rows(log_sink, fixtures_dir, integration_db_session):
     mock_out = _llm_output(
         [
@@ -487,8 +471,6 @@ def test_parse_logs_flagged_rows(log_sink, fixtures_dir, integration_db_session)
     assert "WARNING" in out
     assert "row flagged" in out
     assert "empty_description" in out
-
-
 
 
 def test_parsed_fixed_expense_row_is_pydantic_v2():

@@ -9,8 +9,8 @@ from polaris.classification import (
     TransactionClassifier,
 )
 from polaris.classification._llm_classifier import _LLMClassifierOutput
-from polaris.db.enums import LLMProvider
-from polaris.llm import BudgetExceededError, LLMConfigService, StructuredOutputError
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.llm import BudgetExceededError, LLMConfigService, StructuredOutputError
 
 
 @pytest.fixture(autouse=True)
@@ -20,8 +20,6 @@ def _seed_llm_config(integration_db_session):
     )
     integration_db_session.flush()
     yield
-
-
 
 
 def test_classify_happy_path(integration_db_session):
@@ -43,8 +41,6 @@ def test_classify_normalizes_description_in_result(integration_db_session):
     with patch("polaris.classification.service.structured_output", return_value=output):
         result = TransactionClassifier(integration_db_session).classify("Uber Trip 3/12")
     assert result.description_normalized == "uber trip"
-
-
 
 
 def test_classify_few_shot_passed_to_prompt(integration_db_session):
@@ -84,8 +80,6 @@ def test_classify_empty_few_shot_omits_block(integration_db_session):
     assert "Examples" not in human
 
 
-
-
 def test_classify_uses_canonical_function_role(integration_db_session):
     output = _LLMClassifierOutput(category=TransactionCategory.food, confidence="high")
     with (
@@ -109,8 +103,6 @@ def test_classify_uses_taxonomy_in_prompt(integration_db_session):
     for cat in TransactionCategory:
         assert cat.value in system
     assert "rent" in system.lower()
-
-
 
 
 def test_classify_structured_output_error_falls_back_to_other(integration_db_session):

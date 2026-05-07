@@ -1,4 +1,4 @@
-from polaris.db.enums import TransactionCategory
+from polaris.infra.db.enums import TransactionCategory
 
 TAXONOMY_VERSION: int = 1
 

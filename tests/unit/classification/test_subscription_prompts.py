@@ -6,7 +6,7 @@ from polaris.classification.subscription import (
     build_subscription_human_prompt,
     build_subscription_system_prompt,
 )
-from polaris.db.enums import SubscriptionSubcategory
+from polaris.infra.db.enums import SubscriptionSubcategory
 
 
 def test_llm_subscription_output_accepts_valid():
@@ -65,8 +65,6 @@ def test_llm_subscription_output_rejects_invalid_confidence():
         _LLMSubscriptionOutput.model_validate(
             {"is_subscription": True, "subcategory": "saas", "confidence": "VERY"}
         )
-
-
 
 
 def test_build_subscription_system_prompt_includes_all_6_subcategories():

@@ -1,12 +1,12 @@
 from decimal import Decimal
 
-from polaris.db.enums import ExpenseKind
 from polaris.expenses.domain.fixed_expense_template import FixedExpenseTemplate
 from polaris.expenses.domain.services.delta_sync_planner import (
     DeltaDecision,
     ParsedFixedExpenseRow,
     plan_delta,
 )
+from polaris.infra.db.enums import ExpenseKind
 
 
 def _template(
@@ -53,8 +53,6 @@ class FakeEmbedder:
         return out
 
 
-
-
 def test_create_when_no_existing_templates():
     rows = [_row("Aluguel", value=Decimal("2500"))]
     decisions = plan_delta(parsed_rows=rows, existing_templates=[], embedder=FakeEmbedder({}))
@@ -96,8 +94,6 @@ def test_exact_match_inactive_template_yields_noop():
     decisions = plan_delta(parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({}))
     assert decisions[0].action == "noop"
     assert decisions[0].existing_template is tpl
-
-
 
 
 def test_update_value_via_fuzzy_match():
@@ -183,8 +179,6 @@ def test_fuzzy_match_with_close_runner_up_falls_back_to_ambiguous():
     assert len(ambiguous) == 1
 
 
-
-
 def test_disable_when_template_missing_from_parse():
     tpl = _template("Aluguel")
     decisions = plan_delta(parsed_rows=[], existing_templates=[tpl], embedder=FakeEmbedder({}))
@@ -199,15 +193,13 @@ def test_noop_disable_when_already_inactive():
     assert decisions[0].action == "noop"
 
 
-
-
 def test_planner_pure_function_no_session_imports():
     """The planner module must not import sqlalchemy or any DB-bound symbol."""
     import polaris.expenses.domain.services.delta_sync_planner as mod
 
     with open(mod.__file__) as f:
         src = f.read()
-    for forbidden in ("sqlalchemy", "session", "polaris.db"):
+    for forbidden in ("sqlalchemy", "session", "polaris.infra.db"):
         assert forbidden.lower() not in src.lower(), (
             f"planner unexpectedly references {forbidden!r}"
         )
@@ -238,8 +230,6 @@ def test_planner_idempotent():
     a = plan_delta(parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({}))
     b = plan_delta(parsed_rows=rows, existing_templates=[tpl], embedder=FakeEmbedder({}))
     assert [d.action for d in a] == [d.action for d in b]
-
-
 
 
 def test_delta_decision_defaults():

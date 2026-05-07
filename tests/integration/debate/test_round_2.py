@@ -396,8 +396,6 @@ def test_runner_accepts_agents_in_any_order_but_executes_in_fixed_order():
     ]
 
 
-
-
 def _create_debate_with_r1(session: Session) -> str:
     repo = DebateSessionRepository(session)
     snapshot = make_snapshot()

@@ -40,4 +40,4 @@ def test_service_delegates_remove(integration_db_session):
 def test_service_does_not_import_model():
     content = Path("polaris/users/service.py").read_text()
     assert "AuthorizedUserModel" not in content
-    assert "polaris.db.models" not in content
+    assert "polaris.infra.db.models" not in content

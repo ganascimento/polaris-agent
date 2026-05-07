@@ -1,7 +1,7 @@
 """Unit tests for the generic ORM ↔ entity Mapper.
 
 Test models live on a private DeclarativeBase to avoid colliding with the
-real `polaris.db.base.Base` metadata.
+real `polaris.infra.db.base.Base` metadata.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from sqlalchemy import (
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-from polaris.db.mapper import Mapper, MappingError
+from polaris.infra.db.mapper import Mapper, MappingError
 
 
 class _TestBase(DeclarativeBase):
@@ -32,8 +32,6 @@ class _TestBase(DeclarativeBase):
 class _Status(str, enum.Enum):
     draft = "draft"
     closed = "closed"
-
-
 
 
 class SimpleRowModel(_TestBase):
@@ -58,8 +56,6 @@ class SimpleRowMapper(Mapper[SimpleRowModel, SimpleRow]):
     model = SimpleRowModel
     entity = SimpleRow
     ignore_columns = frozenset({"created_at"})
-
-
 
 
 class ParentRowModel(_TestBase):
@@ -108,8 +104,6 @@ class ParentRowMapper(Mapper[ParentRowModel, ParentRow]):
     model = ParentRowModel
     entity = ParentRow
     relationships = {"children": ChildRowMapper}
-
-
 
 
 def test_aligned_mapper_loads_without_error():
@@ -261,8 +255,6 @@ def test_relationship_value_must_be_mapper_subclass():
             relationships = {"children": NotAMapper}  # type: ignore[dict-item]
 
 
-
-
 def test_to_entity_copies_columns_and_skips_ignored():
     row = SimpleRowModel(
         id="abc",
@@ -300,8 +292,6 @@ def test_to_entity_walks_list_relationship():
 def test_to_entity_rejects_wrong_row_type():
     with pytest.raises(MappingError, match="to_entity expects SimpleRowModel"):
         SimpleRowMapper.to_entity(object())  # type: ignore[arg-type]
-
-
 
 
 def test_to_model_creates_new_row():
@@ -410,8 +400,6 @@ def test_to_model_update_preserves_existing_relationships():
     assert existing.children[0] is existing_children[0]
     assert existing.children[1] is existing_children[1]
     assert existing.children[0].label == "old-rent"
-
-
 
 
 def test_abstract_mapper_cannot_convert():

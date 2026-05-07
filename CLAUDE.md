@@ -30,46 +30,60 @@ Polaris é um **assistente financeiro pessoal single-user, self-hosted**, operad
 
 ```
 polaris-agent/
-├── polaris/                 # Pacote principal
-│   ├── cli/                 # Typer app + subcomandos administrativos
-│   ├── bot/                 # Telegram I/O (handlers, gateway, send_message)
-│   ├── llm/                 # Wrapper get_llm(), structured_output, budget gate, llm_usage
-│   ├── db/                  # Persistência (infrastructure)
-│   │   ├── base.py          # DeclarativeBase + naming convention
-│   │   ├── engine.py        # get_engine()/get_session() lazy
-│   │   ├── enums.py         # Enums Python centralizados
-│   │   ├── upsert.py        # upsert / upsert_returning helpers
-│   │   ├── mapper.py        # Mapper genérico ORM ↔ entidade de domínio (DDD)
-│   │   ├── startup.py       # auto-migrate + backup pré-migrate
-│   │   └── models/          # ORM anêmico — 1 arquivo por tabela, sufixo `Model`
-│   ├── ingestion/           # Parsers (planilha, fatura, extrato) + matching + persist
-│   ├── classification/      # LLM classifier + cache + few-shot (sem persist próprio)
-│   ├── conversation/        # Máquina de estado da sessão + orchestrator do turno LLM
-│   ├── expenses/      ‡     # Slice DDD: gastos fixos (templates + entries) + transações
-│   ├── cards/         ‡     # Slice DDD: cartões + faturas + compras parceladas
-│   ├── forecasts/     ‡     # Slice DDD: projeções + padrões + compromissos de longo prazo
-│   ├── tools/               # Function calling: 1 arquivo por grupo (expenses, cards, ...)
-│   ├── debate/              # Snapshot, agentes, juiz determinístico, formatter
-│   ├── alerts/              # Catálogo determinístico (12 alertas) + formatter LLM + dispatch
-│   ├── scheduler/     ‡     # 4º entrypoint: APScheduler
-│   │   ├── registry.py      # Instância do APScheduler + decorator @scheduled(cron=...)
-│   │   ├── runner.py        # start/stop — chamado pelo `polaris run`
-│   │   └── jobs/            # 1 arquivo por cron job (controllers finos, chamam service)
-│   ├── audio/               # faster-whisper integration (STT local)
-│   ├── i18n/                # Camada de tradução (pt-BR / en-US)
-│   ├── observability/       # Logging (loguru) + redaction
-│   ├── schemas/       ‡     # Pydantic schemas cross-cutting (debate, parsers, tools)
-│   └── config/              # Settings (BaseSettings) + get_settings()
-├── migrations/              # Alembic — fora do pacote (padrão Alembic)
+├── polaris/                       # Pacote principal
+│   ├── entrypoints/               # Pontos de entrada do processo
+│   │   ├── bot/                   # Telegram I/O (handlers, gateway, send_message)
+│   │   ├── cli/                   # Typer app + subcomandos administrativos
+│   │   └── scheduler/             # APScheduler in-process
+│   │       ├── registry.py        # Instância + decorator @scheduled(cron=...)
+│   │       ├── runner.py          # start/stop — chamado pelo `polaris run`
+│   │       └── jobs/              # 1 arquivo por cron job (controllers finos)
+│   ├── infra/                     # Adapters de sistemas externos / cross-cutting
+│   │   ├── audio/                 # faster-whisper (STT local)
+│   │   ├── config/                # Settings (BaseSettings) + get_settings()
+│   │   ├── db/                    # Persistência (infrastructure)
+│   │   │   ├── base.py            # DeclarativeBase + naming convention
+│   │   │   ├── engine.py          # get_engine()/get_session() lazy
+│   │   │   ├── enums.py           # Enums Python centralizados
+│   │   │   ├── upsert.py          # upsert / upsert_returning helpers
+│   │   │   ├── mapper.py          # Mapper genérico ORM ↔ entidade de domínio
+│   │   │   ├── startup.py         # auto-migrate + backup pré-migrate
+│   │   │   └── models/            # ORM anêmico — 1 arquivo por tabela, sufixo `Model`
+│   │   ├── i18n/                  # Camada de tradução (pt-BR / en-US)
+│   │   ├── integrations/          # Adapters para serviços externos (Google Calendar/Drive/Gmail) — vazio por enquanto
+│   │   ├── llm/                   # Wrapper get_llm(), structured_output, budget gate, llm_usage, prompt cache
+│   │   └── observability/         # Logging (loguru) + redaction
+│   ├── alerts/                    # Catálogo determinístico (12 alertas) + formatter LLM + dispatch
+│   ├── cards/         ‡           # Slice DDD: cartões + faturas + compras parceladas
+│   ├── classification/            # LLM classifier + cache + few-shot (sem persist próprio)
+│   ├── conversation/              # Máquina de estado da sessão + orchestrator do turno LLM
+│   ├── debate/                    # Snapshot, agentes, juiz determinístico, formatter
+│   ├── expenses/      ‡           # Slice DDD: gastos fixos (templates + entries) + transações
+│   ├── forecasts/     ‡           # Slice DDD: projeções + padrões + compromissos de longo prazo
+│   ├── ingestion/                 # Parsers (planilha, fatura, extrato) + matching + persist
+│   ├── market/                    # Slice CRUD: taxas de mercado (CDI, Selic, inflação)
+│   ├── profile/                   # Slice CRUD: perfil/contexto do usuário
+│   ├── schemas/       ‡           # Pydantic schemas cross-cutting (debate, parsers, tools)
+│   ├── tools/                     # Function calling: 1 arquivo por grupo (expenses, cards, ...)
+│   └── users/                     # Slice CRUD: usuários autorizados do Telegram
+├── migrations/                    # Alembic — fora do pacote (padrão Alembic)
 ├── tests/
-│   ├── unit/                # Sem DB, sem LLM
-│   └── integration/         # SQLite efêmero + LLM mockado via respx
-├── alembic.ini              # No root; copiado para /app no Dockerfile
+│   ├── unit/                      # Sem DB, sem LLM
+│   └── integration/               # SQLite efêmero + LLM mockado via respx
+├── alembic.ini                    # No root; copiado para /app no Dockerfile
 ├── pyproject.toml
 ├── Dockerfile
 ├── docker-compose.yml
-└── .specs/                  # PRD, schema, tools, use cases, state, tasks, notes
+└── .specs/                        # PRD, schema, tools, use cases, state, tasks, notes
 ```
+
+**Por que três níveis** (`entrypoints/`, `infra/`, slices flat):
+
+- **`entrypoints/`** = quem inicia trabalho (Telegram, CLI, cron). Trocar transporte (ex.: API HTTP futura → `entrypoints/api/`) mexe só aqui.
+- **`infra/`** = adapters de sistemas externos / preocupações cross-cutting que slices consomem. Integrações futuras (Google Calendar/Drive/Gmail) vão sob `infra/integrations/<provider>/`.
+- **Slices flat** (`alerts/`, `cards/`, `expenses/`, ...) = bounded contexts de domínio. Cada um carrega seu `domain/`, `service.py`, `repository.py`, `mapper.py` internamente. Não vão sob `polaris/domain/` — `polaris/expenses/` já é um bounded context.
+- **`tools/` flat** (não em entrypoints/, não em infra/) = API que o LLM consome **dentro do mesmo processo** durante o tool-use loop. Não é entrypoint (ninguém de fora bate ali); não é infra (não wrappa sistema externo). Mantém flat ao lado dos slices, livre pra importar de qualquer um deles.
+- **`schemas/` flat** = Pydantic DTOs cross-cutting. Não é infra nem domínio; fica flat.
 
 ### Layout interno de uma slice (DDD)
 
@@ -95,12 +109,12 @@ polaris/debate/                 # exemplo de slice com domain rico
 
 ### Regras de organização de arquivos
 
-1. **Um arquivo por entidade / value object / schema.** Cada entidade de domínio, value object, model SQLAlchemy ou schema Pydantic mora **no seu próprio arquivo**. Não juntar múltiplos. `polaris/db/models/` segue (17 tabelas → 17 arquivos); `<slice>/domain/` segue o mesmo (1 entidade por arquivo).
-2. **Exceção: enums** ficam centralizados em `polaris/db/enums.py`. São pequenos, raramente mudam, e ter 1 arquivo por enum gera ruído sem ganhar nada.
+1. **Um arquivo por entidade / value object / schema.** Cada entidade de domínio, value object, model SQLAlchemy ou schema Pydantic mora **no seu próprio arquivo**. Não juntar múltiplos. `polaris/infra/db/models/` segue (17 tabelas → 17 arquivos); `<slice>/domain/` segue o mesmo (1 entidade por arquivo).
+2. **Exceção: enums** ficam centralizados em `polaris/infra/db/enums.py`. São pequenos, raramente mudam, e ter 1 arquivo por enum gera ruído sem ganhar nada.
 3. **Em `polaris/tools/`: 1 arquivo por grupo de tool** (`expenses.py`, `cards.py`, `forecasts.py`, `alerts.py`, `analysis.py`, `system.py`). Não criar subpasta por grupo.
-4. **`audio/` separado de `bot/`** — STT é uma camada conceitualmente distinta da I/O do Telegram; mantém aberto pra trocar STT (API externa) sem mexer no bot.
+4. **`infra/audio/` separado de `entrypoints/bot/`** — STT é uma camada conceitualmente distinta da I/O do Telegram; mantém aberto pra trocar STT (API externa) sem mexer no bot.
 5. **`migrations/` fora do pacote**. `alembic.ini` na raiz. Em produção, o Dockerfile copia ambos pra `/app/` para que `polaris run` (que usa `Config("alembic.ini")` relativo ao cwd) funcione.
-6. **`classification/` separado de `ingestion/`**. Fronteira: `ingestion/` = parse + match + persist; `classification/` = LLM classifier + cache + few-shot, **sem persist próprio** (chamadores persistem). Justificativa: o classifier é consumido também por `bot/` (correção de categoria via chat).
+6. **`classification/` separado de `ingestion/`**. Fronteira: `ingestion/` = parse + match + persist; `classification/` = LLM classifier + cache + few-shot, **sem persist próprio** (chamadores persistem). Justificativa: o classifier é consumido também por `entrypoints/bot/` (correção de categoria via chat).
 
 ---
 
@@ -110,18 +124,18 @@ Arquitetura em **DDD**. Cinco categorias de código, cada uma com responsabilida
 
 | Camada                                                   | Responsabilidade                                                                                                                                           | Acessa DB? | Tem regra de negócio?         |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------- |
-| **Controller / entrypoint** (`bot/`, `cli/`, `tools/`, `scheduler/jobs/`) | Recebe input do mundo exterior. **4 tipos:** mensagem Telegram (`bot/`), comando CLI (`cli/`), tool call do LLM (`tools/`), cron tick (`scheduler/jobs/`). Valida shape, chama service, formata resposta. | Só boundary transacional (abre `Session`, commita ou rollback) | Não                           |
+| **Controller / entrypoint** (`entrypoints/bot/`, `entrypoints/cli/`, `tools/`, `entrypoints/scheduler/jobs/`) | Recebe input do mundo exterior. **4 tipos:** mensagem Telegram (`entrypoints/bot/`), comando CLI (`entrypoints/cli/`), tool call do LLM (`tools/`), cron tick (`entrypoints/scheduler/jobs/`). Valida shape, chama service, formata resposta. | Só boundary transacional (abre `Session`, commita ou rollback) | Não                           |
 | **Service** (`<slice>/service.py`)                       | Application service. Orquestra `domain` e `repository` pra concluir um caso de uso. Sem regra de negócio direta — delega.                                  | Não — só via repository | Não — delega ao domain        |
 | **Domain** (`<slice>/domain/`)                           | Entidades puras (dataclass), value objects (frozen dataclass), exceções de domínio, domain services pra regras cross-entidade. **Sem ORM, sem framework, sem I/O.** | Não        | **Sim — exclusivamente aqui** |
 | **Repository** (`<slice>/repository.py`)                 | Mapeia ORM ↔ entidade. Métodos como `list_draft_due_by(today) -> list[Invoice]`. Recebe e retorna **entidades**, nunca `Model`. Internamente usa `Mapper`. | Sim        | Não                           |
-| **Infrastructure / adapter** (`db/`, `llm/`, `audio/`, `observability/`, `i18n/`, `config/`) | Wrappers de sistemas externos. Não é nenhuma das 4 acima — é ferramenta que service e repository consomem.                                                   | —          | Não                           |
+| **Infrastructure / adapter** (`infra/db/`, `infra/llm/`, `infra/audio/`, `infra/observability/`, `infra/i18n/`, `infra/config/`) | Wrappers de sistemas externos. Não é nenhuma das 4 acima — é ferramenta que service e repository consomem.                                                   | —          | Não                           |
 
-**Regra de ouro do DDD aqui:** entidade de domínio é **Python puro** (dataclass + métodos). Model SQLAlchemy é **anêmico** (só `Mapped[...]`). Repository converte ORM ↔ entidade via `Mapper` (genérico em `polaris/db/mapper.py`). Service nunca importa `Model`; só vê entidades.
+**Regra de ouro do DDD aqui:** entidade de domínio é **Python puro** (dataclass + métodos). Model SQLAlchemy é **anêmico** (só `Mapped[...]`). Repository converte ORM ↔ entidade via `Mapper` (genérico em `polaris/infra/db/mapper.py`). Service nunca importa `Model`; só vê entidades.
 
 **Fluxo típico de um turno do bot:**
 
 ```
-Telegram → bot/handler (controller) → conversation/service ─┬→ [domain: regra na entidade]
+Telegram → entrypoints/bot/handler (controller) → conversation/service ─┬→ [domain: regra na entidade]
                                                             └→ [repository → Mapper → ORM → DB]
 ```
 
@@ -146,7 +160,7 @@ Telegram → bot/handler (controller) → conversation/service ─┬→ [domain
 - ❌ Controller chamando repository direto sem passar por service. → Sempre via service.
 - ❌ Função em domain que faz I/O (HTTP, DB, file, LLM). → Não é domain, é service.
 - ❌ Service em A importando repository de B. → Service de A chama service de B; cross-slice só conversa por service.
-- ❌ Entidade de domínio importando de `polaris.db`, `sqlalchemy`, `langchain`, etc. → Domínio é Python puro.
+- ❌ Entidade de domínio importando de `polaris.infra.db`, `sqlalchemy`, `langchain`, etc. → Domínio é Python puro.
 
 ### Notas práticas DDD
 
@@ -155,7 +169,7 @@ Telegram → bot/handler (controller) → conversation/service ─┬→ [domain
 > **Service recebe `Session` apenas para construir repositories.** Não chama `session.execute`, `session.query`, `session.add`, `session.commit` ou `session.rollback` direto. Toda leitura/escrita passa por método de repository. Isso preserva a regra "service não acessa DB" mesmo com a sessão fluindo pelo construtor.
 
 ```python
-# scheduler/jobs/invoice_closing.py — exemplo do contrato
+# entrypoints/scheduler/jobs/invoice_closing.py — exemplo do contrato
 @scheduled(cron="0 1 * * *")
 def close_due_invoices() -> None:
     with get_session() as session:
@@ -235,7 +249,7 @@ Evita os dois extremos: (a) `service.py` god-class fazendo tudo; (b) `Aggregate`
 
 **Upsert é regra:**
 
-- Toda operação "criar-ou-atualizar por chave única" passa por `polaris.db.upsert.upsert(...)` ou `upsert_returning(...)`. **Nunca** o anti-padrão `SELECT + INSERT/UPDATE`.
+- Toda operação "criar-ou-atualizar por chave única" passa por `polaris.infra.db.upsert.upsert(...)` ou `upsert_returning(...)`. **Nunca** o anti-padrão `SELECT + INSERT/UPDATE`.
 - Para índices únicos parciais (sqlite_where), passar `conflict_where=text("...")` no helper.
 - Batch upsert exige rows com **chaves uniformes** — heterogêneas levantam `ValueError`.
 

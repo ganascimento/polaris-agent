@@ -66,7 +66,6 @@ def _normalise(dt: datetime) -> datetime:
     though the column is `DateTime(timezone=True)`; comparing a naive existing
     against a tz-aware parsed would silently fail dedup."""
     if dt.tzinfo is None:
-
         return dt.replace(tzinfo=UTC)
     return dt
 

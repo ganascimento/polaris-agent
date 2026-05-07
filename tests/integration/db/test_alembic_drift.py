@@ -7,8 +7,8 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine
 
-from polaris.db import models  # noqa: F401  (register all models on Base.metadata)
-from polaris.db.base import Base
+from polaris.infra.db import models  # noqa: F401  (register all models on Base.metadata)
+from polaris.infra.db.base import Base
 
 
 def test_no_drift_between_models_and_migration_head():

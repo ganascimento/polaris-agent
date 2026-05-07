@@ -3,9 +3,9 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from polaris.config import get_settings
-from polaris.db import models  # noqa: F401  (register all models on Base.metadata)
-from polaris.db.base import Base
+from polaris.infra.config import get_settings
+from polaris.infra.db import models  # noqa: F401  (register all models on Base.metadata)
+from polaris.infra.db.base import Base
 
 config = context.config
 

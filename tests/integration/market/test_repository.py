@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from polaris.db.models.market_rate import MarketRateModel
+from polaris.infra.db.models.market_rate import MarketRateModel
 from polaris.market.domain.market_rate import MarketRate
 from polaris.market.repository import MarketRateRepository
 

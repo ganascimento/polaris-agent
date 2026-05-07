@@ -1,9 +1,9 @@
 import pytest
 from typer.testing import CliRunner
 
-from polaris.cli.main import app
-from polaris.db.enums import LLMProvider
-from polaris.llm import LLMConfigService
+from polaris.entrypoints.cli.main import app
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.llm import LLMConfigService
 from polaris.users import AuthorizedUserService
 
 
@@ -46,7 +46,7 @@ def test_config_show_does_not_leak_telegram_token(cli_db, monkeypatch):
     engine, fake = cli_db
     _persist_llm(fake)
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "1234567890:absurd-token-secret")
-    from polaris.config import get_settings
+    from polaris.infra.config import get_settings
 
     get_settings.cache_clear()
 
@@ -81,7 +81,7 @@ def test_config_show_auth_source_env(cli_db, monkeypatch):
     engine, fake = cli_db
     _persist_llm(fake)
     monkeypatch.setenv("AUTHORIZED_TELEGRAM_IDS", "100,200")
-    from polaris.config import get_settings
+    from polaris.infra.config import get_settings
 
     get_settings.cache_clear()
 
@@ -95,7 +95,7 @@ def test_config_show_auth_no_users(cli_db, monkeypatch):
     engine, fake = cli_db
     _persist_llm(fake)
     monkeypatch.setenv("AUTHORIZED_TELEGRAM_IDS", "")
-    from polaris.config import get_settings
+    from polaris.infra.config import get_settings
 
     get_settings.cache_clear()
 
@@ -109,8 +109,8 @@ def test_config_show_does_not_call_llm(cli_db, monkeypatch):
     engine, fake = cli_db
     _persist_llm(fake)
     spy = pytest.importorskip("unittest.mock").MagicMock()
-    monkeypatch.setattr("polaris.cli.config.get_session", fake)
-    monkeypatch.setattr("polaris.llm.factory.get_llm", spy)
+    monkeypatch.setattr("polaris.entrypoints.cli.config.get_session", fake)
+    monkeypatch.setattr("polaris.infra.llm.factory.get_llm", spy)
 
     runner = CliRunner()
     runner.invoke(app, ["config", "show"])
@@ -121,7 +121,7 @@ def test_config_show_does_not_run_migrations(cli_db, monkeypatch):
     engine, fake = cli_db
     _persist_llm(fake)
     spy = pytest.importorskip("unittest.mock").MagicMock()
-    monkeypatch.setattr("polaris.db.startup.run_startup_migrations", spy)
+    monkeypatch.setattr("polaris.infra.db.startup.run_startup_migrations", spy)
     runner = CliRunner()
     runner.invoke(app, ["config", "show"])
     spy.assert_not_called()

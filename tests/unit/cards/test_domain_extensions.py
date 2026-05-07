@@ -8,7 +8,7 @@ import pytest
 from polaris.cards.domain.credit_card import CreditCard
 from polaris.cards.domain.credit_card_purchase import CreditCardPurchase
 from polaris.cards.domain.exceptions import CardAlreadyDisabledError
-from polaris.db.enums import CreditCardBrand
+from polaris.infra.db.enums import CreditCardBrand
 
 
 def _card(active: bool = True) -> CreditCard:

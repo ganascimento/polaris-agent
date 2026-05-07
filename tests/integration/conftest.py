@@ -92,7 +92,7 @@ def cli_db(tmp_path, monkeypatch):
 
     Returns (engine, fake_get_session_ctx). Pings DATA_DIR to tmp_path,
     runs alembic upgrade head against tmp DB, and patches get_session in
-    polaris.db.engine, polaris.bot.gateway, and polaris.cli.users.
+    polaris.infra.db.engine, polaris.entrypoints.bot.gateway, and polaris.entrypoints.cli.users.
     """
     db_path = tmp_path / "polaris.sqlite"
     url = f"sqlite:///{db_path}"
@@ -100,11 +100,11 @@ def cli_db(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fake")
     monkeypatch.setenv("LLM_API_KEY", "fake")
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    from polaris.config import get_settings
+    from polaris.infra.config import get_settings
 
     get_settings.cache_clear()
 
-    from polaris.llm.budget import _reset_for_tests as _reset_budget
+    from polaris.infra.llm.budget import _reset_for_tests as _reset_budget
 
     _reset_budget()
 
@@ -122,22 +122,22 @@ def cli_db(tmp_path, monkeypatch):
         finally:
             session.close()
 
-    monkeypatch.setattr("polaris.db.engine.get_session", fake_get_session)
-    monkeypatch.setattr("polaris.bot.gateway.get_session", fake_get_session)
-    monkeypatch.setattr("polaris.cli.users.get_session", fake_get_session)
-    monkeypatch.setattr("polaris.cli.llm.get_session", fake_get_session)
-    monkeypatch.setattr("polaris.cli.config.get_session", fake_get_session)
-    monkeypatch.setattr("polaris.llm.factory.get_session", fake_get_session)
-    monkeypatch.setattr("polaris.llm.budget.get_session", fake_get_session)
-    monkeypatch.setattr("polaris.llm.usage_callback.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.infra.db.engine.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.entrypoints.bot.gateway.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.entrypoints.cli.users.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.entrypoints.cli.llm.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.entrypoints.cli.config.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.infra.llm.factory.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.infra.llm.budget.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.infra.llm.usage_callback.get_session", fake_get_session)
     try:
-        import polaris.cli.stats  # noqa: F401
+        import polaris.entrypoints.cli.stats  # noqa: F401
 
-        monkeypatch.setattr("polaris.cli.stats.get_session", fake_get_session)
+        monkeypatch.setattr("polaris.entrypoints.cli.stats.get_session", fake_get_session)
     except ModuleNotFoundError:
         pass
 
-    from polaris.i18n.translator import invalidate_current_locale
+    from polaris.infra.i18n.translator import invalidate_current_locale
 
     invalidate_current_locale()
 

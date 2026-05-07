@@ -5,8 +5,8 @@ from decimal import Decimal
 import pytest
 from loguru import logger
 
-from polaris.db.enums import LLMProvider
-from polaris.llm.pricing import (
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.llm.pricing import (
     PRICING_TABLE,
     ModelPrice,
     _warned_unknown,

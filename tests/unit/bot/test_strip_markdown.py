@@ -1,7 +1,7 @@
 """Telegram's `reply_text` (no `parse_mode`) renders markdown literally, so
 LLM responses with `**bold**` show the asterisks. We sanitize before send."""
 
-from polaris.bot.handlers._format import strip_markdown
+from polaris.entrypoints.bot.handlers._format import strip_markdown
 
 
 def test_removes_double_asterisk_bold():

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from polaris.scheduler import registry
-from polaris.scheduler.registry import scheduled
+from polaris.entrypoints.scheduler import registry
+from polaris.entrypoints.scheduler.registry import scheduled
 
 
 @pytest.fixture(autouse=True)

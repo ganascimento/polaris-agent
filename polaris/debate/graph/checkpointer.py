@@ -4,7 +4,7 @@ import sqlite3
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-from polaris.config import get_settings
+from polaris.infra.config import get_settings
 
 _singleton: dict[str, SqliteSaver] = {}
 

@@ -14,11 +14,11 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import func, select
 
-from polaris.config import get_settings
-from polaris.db.models.locale_config import LocaleConfigModel
-from polaris.i18n.domain.locale_config import LocaleConfig
-from polaris.i18n.repository import LocaleConfigRepository
-from polaris.i18n.service import LocaleConfigService
+from polaris.infra.config import get_settings
+from polaris.infra.db.models.locale_config import LocaleConfigModel
+from polaris.infra.i18n.domain.locale_config import LocaleConfig
+from polaris.infra.i18n.repository import LocaleConfigRepository
+from polaris.infra.i18n.service import LocaleConfigService
 
 
 @pytest.fixture(autouse=True)

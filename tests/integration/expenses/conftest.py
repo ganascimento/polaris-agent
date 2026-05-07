@@ -5,8 +5,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import IngestionStatus
-from polaris.db.models.ingestion_log import IngestionLogModel
+from polaris.infra.db.enums import IngestionStatus
+from polaris.infra.db.models.ingestion_log import IngestionLogModel
 
 
 def _new_id() -> str:

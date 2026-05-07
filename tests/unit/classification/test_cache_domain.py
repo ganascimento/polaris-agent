@@ -3,7 +3,7 @@ import pytest
 from polaris.classification.domain.transaction_category_cache import (
     TransactionCategoryCache,
 )
-from polaris.db.enums import CategoryCacheSource, TransactionCategory
+from polaris.infra.db.enums import CategoryCacheSource, TransactionCategory
 
 
 def _entity(**overrides):
@@ -68,4 +68,4 @@ def test_cache_domain_module_does_not_import_orm():
 
     src = Path("polaris/classification/domain/transaction_category_cache.py").read_text()
     assert "sqlalchemy" not in src.lower()
-    assert "polaris.db.models" not in src
+    assert "polaris.infra.db.models" not in src

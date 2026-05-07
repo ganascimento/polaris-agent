@@ -7,12 +7,12 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import CreditCardBrand, IngestionStatus, InvoiceStatus
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
-from polaris.db.models.ingestion_log import IngestionLogModel
+from polaris.infra.db.enums import CreditCardBrand, IngestionStatus, InvoiceStatus
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.models.ingestion_log import IngestionLogModel
 
 
 def _new_id() -> str:

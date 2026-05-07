@@ -8,7 +8,6 @@ from polaris.cards.repository import (
     CreditCardPurchaseRepository,
     InvoiceRepository,
 )
-from polaris.db.models.long_term_commitment import LongTermCommitmentModel
 from polaris.expenses.repository import (
     BankTransactionRepository,
     FixedExpenseEntryRepository,
@@ -32,6 +31,7 @@ from polaris.forecasts.domain.services.month_close import (
     build_month_close_forecast,
 )
 from polaris.forecasts.domain.services.patterns import Insight, detect_patterns
+from polaris.infra.db.models.long_term_commitment import LongTermCommitmentModel
 
 
 class ForecastsService:

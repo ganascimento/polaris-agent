@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from polaris.audio import Transcription
+from polaris.infra.audio import Transcription
 
 
 def test_transcription_valid():

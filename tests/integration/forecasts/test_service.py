@@ -7,20 +7,20 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import (
+from polaris.forecasts.service import ForecastsService
+from polaris.infra.db.enums import (
     CreditCardBrand,
     ExpenseKind,
     IngestionStatus,
     InvoiceStatus,
 )
-from polaris.db.models.bank_transaction import BankTransactionModel
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
-from polaris.db.models.ingestion_log import IngestionLogModel
-from polaris.forecasts.service import ForecastsService
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
+from polaris.infra.db.models.ingestion_log import IngestionLogModel
 
 
 def _new_id() -> str:
@@ -177,8 +177,6 @@ def _add_purchase(
     return pid
 
 
-
-
 def test_forecast_month_close_uses_bank_transaction_sum(
     integration_db_session: Session, ingestion_id: str
 ) -> None:
@@ -279,8 +277,6 @@ def test_forecast_month_close_skips_paid_entries(
     assert out.outflows_remaining == Decimal("0")
 
 
-
-
 def test_forecast_card_freed_aggregates_by_month(
     integration_db_session: Session,
 ) -> None:
@@ -323,13 +319,11 @@ def test_forecast_card_freed_zero_when_no_active(
     assert out.total_freed == Decimal("0")
 
 
-
-
 def test_get_active_commitments_filters_by_template_active(
     integration_db_session: Session,
 ) -> None:
-    from polaris.db.enums import LongTermCategory
-    from polaris.db.models.long_term_commitment import LongTermCommitmentModel
+    from polaris.infra.db.enums import LongTermCategory
+    from polaris.infra.db.models.long_term_commitment import LongTermCommitmentModel
 
     cm_id = _new_id()
     integration_db_session.add(
@@ -393,8 +387,6 @@ def test_get_active_commitments_filters_by_template_active(
     assert "Outro" not in descs
 
 
-
-
 def test_compare_months_3_months(integration_db_session: Session, ingestion_id: str) -> None:
     for month, value in [("2026-04", "-1500"), ("2026-03", "-1000"), ("2026-02", "-1200")]:
         y, m = month.split("-")
@@ -411,8 +403,6 @@ def test_compare_months_3_months(integration_db_session: Session, ingestion_id: 
     out = svc.compare_months_report(reference_months=["2026-04", "2026-03", "2026-02"])
     assert out.months["2026-04"].total_outflows == Decimal("1500")
     assert out.deltas["2026-04_vs_2026-03"].total_delta == Decimal("500")
-
-
 
 
 def test_detect_patterns_category_above_average(

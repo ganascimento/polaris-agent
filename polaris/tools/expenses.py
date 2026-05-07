@@ -5,7 +5,6 @@ from langchain_core.tools import StructuredTool
 from loguru import logger
 from pydantic import ValidationError
 
-from polaris.db import engine as _engine_module
 from polaris.expenses.domain.exceptions import (
     AmbiguousEntryError,
     AmbiguousTemplateError,
@@ -19,6 +18,7 @@ from polaris.expenses.domain.exceptions import (
     TemplateNotFoundError,
 )
 from polaris.expenses.service import ExpensesService
+from polaris.infra.db import engine as _engine_module
 from polaris.tools._schemas.expenses import (
     AddExpenseTemplateInput,
     AddOneShotExpenseInput,

@@ -1,9 +1,9 @@
 from polaris.classification.domain.transaction_category_cache import (
     TransactionCategoryCache,
 )
-from polaris.db.enums import CategoryCacheSource, TransactionCategory
-from polaris.db.mapper import Mapper
-from polaris.db.models.transaction_category_cache import TransactionCategoryCacheModel
+from polaris.infra.db.enums import CategoryCacheSource, TransactionCategory
+from polaris.infra.db.mapper import Mapper
+from polaris.infra.db.models.transaction_category_cache import TransactionCategoryCacheModel
 
 
 class TransactionCategoryCacheMapper(

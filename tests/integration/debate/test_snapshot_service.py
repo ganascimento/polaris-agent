@@ -14,16 +14,16 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import DebateStatus, IngestionStatus
-from polaris.db.models.bank_transaction import BankTransactionModel
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
-from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
-from polaris.db.models.ingestion_log import IngestionLogModel
-from polaris.db.models.market_rate import MarketRateModel
 from polaris.debate.domain.snapshot import DecisionRequest
 from polaris.debate.repository import DebateSessionRepository
 from polaris.debate.service import SnapshotService
+from polaris.infra.db.enums import DebateStatus, IngestionStatus
+from polaris.infra.db.models.bank_transaction import BankTransactionModel
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.models.fixed_expense_entry import FixedExpenseEntryModel
+from polaris.infra.db.models.ingestion_log import IngestionLogModel
+from polaris.infra.db.models.market_rate import MarketRateModel
 from polaris.profile.repository import UserIncomeHistoryRepository
 
 _TODAY = date(2026, 5, 15)

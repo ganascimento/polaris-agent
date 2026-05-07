@@ -4,8 +4,8 @@ from uuid import UUID
 
 import pytest
 
-from polaris.db.enums import LLMProvider
-from polaris.llm import LLMUsageRecord
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.llm import LLMUsageRecord
 
 
 def _now() -> datetime:

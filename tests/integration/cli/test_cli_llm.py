@@ -3,9 +3,9 @@ from decimal import Decimal
 
 from typer.testing import CliRunner
 
-from polaris.cli.main import app
-from polaris.db.enums import LLMProvider
-from polaris.llm import (
+from polaris.entrypoints.cli.main import app
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.llm import (
     BudgetExceededError,
     LLMConfigService,
     StructuredOutputError,
@@ -45,7 +45,7 @@ def test_llm_show_unknown_pricing_warns(cli_db):
 def test_llm_show_loads_default_when_db_empty(cli_db, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "openai")
     monkeypatch.setenv("LLM_API_KEY", "sk-test-1234")
-    from polaris.config import get_settings
+    from polaris.infra.config import get_settings
 
     get_settings.cache_clear()
 
@@ -170,10 +170,10 @@ def test_llm_test_success_path(cli_db, monkeypatch):
     engine, fake = cli_db
     _persist(fake, LLMProvider.anthropic, "claude-sonnet-4-6", "sk-ant-1234")
 
-    from polaris.cli import llm as llm_cli
+    from polaris.entrypoints.cli import llm as llm_cli
 
     fake_reply = llm_cli._MinimalReply(ok=True, greeting="hello")
-    monkeypatch.setattr("polaris.llm.structured_output", lambda *a, **k: fake_reply)
+    monkeypatch.setattr("polaris.infra.llm.structured_output", lambda *a, **k: fake_reply)
 
     runner = CliRunner()
     result = runner.invoke(app, ["llm", "test"])
@@ -197,7 +197,7 @@ def test_llm_test_budget_exceeded(cli_db, monkeypatch):
     def boom(*a, **k):
         raise err
 
-    monkeypatch.setattr("polaris.llm.structured_output", boom)
+    monkeypatch.setattr("polaris.infra.llm.structured_output", boom)
 
     runner = CliRunner()
     result = runner.invoke(app, ["llm", "test"])
@@ -211,7 +211,7 @@ def test_llm_test_structured_output_error(cli_db, monkeypatch):
     engine, fake = cli_db
     _persist(fake, LLMProvider.anthropic, "claude-sonnet-4-6", "sk-ant-1234")
 
-    from polaris.cli.llm import _MinimalReply
+    from polaris.entrypoints.cli.llm import _MinimalReply
 
     err = StructuredOutputError(
         "fail", attempts=3, last_error=ValueError("bad json"), schema=_MinimalReply
@@ -220,7 +220,7 @@ def test_llm_test_structured_output_error(cli_db, monkeypatch):
     def boom(*a, **k):
         raise err
 
-    monkeypatch.setattr("polaris.llm.structured_output", boom)
+    monkeypatch.setattr("polaris.infra.llm.structured_output", boom)
 
     runner = CliRunner()
     result = runner.invoke(app, ["llm", "test"])
@@ -236,7 +236,7 @@ def test_llm_test_other_failure(cli_db, monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("dns fail")
 
-    monkeypatch.setattr("polaris.llm.structured_output", boom)
+    monkeypatch.setattr("polaris.infra.llm.structured_output", boom)
 
     runner = CliRunner()
     result = runner.invoke(app, ["llm", "test"])

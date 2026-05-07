@@ -67,8 +67,6 @@ class TestListExpensesInput:
             ListExpensesInput(category="income")
 
 
-
-
 class TestMarkExpensePaidInput:
     def test_both_none_raises(self):
         # model_validator runs when both fields are None (no field_validator triggered)
@@ -99,8 +97,6 @@ class TestMarkExpensePaidInput:
             MarkExpensePaidInput(entry_id="x", unexpected=True)
 
 
-
-
 class TestUpdateExpenseValueInput:
     def test_new_value_must_be_positive(self):
         # Field(gt=0) is a native pydantic constraint
@@ -118,8 +114,6 @@ class TestUpdateExpenseValueInput:
     def test_valid_with_entry_id(self):
         obj = UpdateExpenseValueInput(entry_id="abc", new_value=Decimal("50.00"))
         assert obj.new_value == Decimal("50.00")
-
-
 
 
 class TestGetSpendByCategoryInput:
@@ -175,8 +169,6 @@ class TestGetSpendByCategoryInput:
             GetSpendByCategoryInput(bogus=True)
 
 
-
-
 class TestAddExpenseTemplateInput:
     def test_due_day_32_raises(self):
         with pytest.raises(ValidationError):
@@ -197,7 +189,7 @@ class TestAddExpenseTemplateInput:
             )
 
     def test_valid_template(self):
-        from polaris.db.enums import ExpenseKind
+        from polaris.infra.db.enums import ExpenseKind
 
         obj = AddExpenseTemplateInput(
             description="Aluguel",
@@ -212,7 +204,7 @@ class TestAddExpenseTemplateInput:
         assert obj.due_day == 5
 
     def test_long_term_without_commitment_id_via_model_validator(self):
-        from polaris.db.enums import ExpenseKind
+        from polaris.infra.db.enums import ExpenseKind
 
         with pytest.raises(ValidationError, match="requires commitment_id"):
             AddExpenseTemplateInput(
@@ -224,7 +216,7 @@ class TestAddExpenseTemplateInput:
             )
 
     def test_long_term_with_commitment_id(self):
-        from polaris.db.enums import ExpenseKind
+        from polaris.infra.db.enums import ExpenseKind
 
         obj = AddExpenseTemplateInput(
             description="Financiamento",
@@ -272,8 +264,6 @@ class TestAddOneShotExpenseInput:
                 due_date=date(2026, 5, 7),
                 category="income",
             )
-
-
 
 
 class TestCorrectTransactionCategoryInput:

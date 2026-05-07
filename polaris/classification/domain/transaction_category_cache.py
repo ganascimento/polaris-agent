@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from polaris.db.enums import CategoryCacheSource, TransactionCategory
+from polaris.infra.db.enums import CategoryCacheSource, TransactionCategory
 
 
 @dataclass

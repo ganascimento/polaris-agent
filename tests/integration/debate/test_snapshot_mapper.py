@@ -138,9 +138,7 @@ def test_from_dict_without_affordability_falls_back_to_legacy_cashflow():
 
     assert restored.affordability_projection.income_source == "legacy_cashflow"
     assert restored.affordability_projection.income_months_considered == 0
-    assert len(restored.affordability_projection.months) == len(
-        snapshot.cashflow_projection.months
-    )
+    assert len(restored.affordability_projection.months) == len(snapshot.cashflow_projection.months)
     # Legacy fallback mirrors cashflow values into affordability fields.
     legacy_first = restored.affordability_projection.months[0]
     cashflow_first = snapshot.cashflow_projection.months[0]

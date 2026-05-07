@@ -3,10 +3,10 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import ExpenseKind
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
 from polaris.expenses.domain.fixed_expense_template import FixedExpenseTemplate
 from polaris.expenses.repository import FixedExpenseTemplateRepository
+from polaris.infra.db.enums import ExpenseKind
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
 
 
 def _entity(

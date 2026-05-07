@@ -59,8 +59,6 @@ def log_sink():
         logger.remove(sink_id)
 
 
-
-
 def test_format_calls_llm_with_correct_role(llm_factory):
     verdict = _make_verdict()
     with patch(
@@ -127,8 +125,6 @@ def test_format_includes_caveats_in_prompt(llm_factory):
         DebateFormatter(llm_factory=llm_factory).format(verdict)
     user_content = mock.call_args.args[2][1].content
     assert "cashflow_projection" in user_content
-
-
 
 
 def test_format_falls_back_on_llm_exception(llm_factory, log_sink):
@@ -198,8 +194,6 @@ def test_fallback_no_recommendation_returns_polite_message(llm_factory):
     ):
         result = DebateFormatter(llm_factory=llm_factory, locale="pt-BR").format(verdict)
     assert isinstance(result, str) and len(result) > 0
-
-
 
 
 def test_prompt_is_ascii_english():

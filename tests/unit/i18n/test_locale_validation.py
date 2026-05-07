@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from polaris.i18n.domain.locale_config import LocaleConfig
+from polaris.infra.i18n.domain.locale_config import LocaleConfig
 
 
 def test_locale_config_post_init_rejects_unsupported():

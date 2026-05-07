@@ -39,8 +39,8 @@ from polaris.conversation.tool_group_cache import (
     get_cached_group,
     set_cached_group,
 )
-from polaris.db.enums import ConversationState
-from polaris.db.models.conversation_session import ConversationSessionModel
+from polaris.infra.db.enums import ConversationState
+from polaris.infra.db.models.conversation_session import ConversationSessionModel
 
 DEFAULT_TTL = STATE_TTL
 

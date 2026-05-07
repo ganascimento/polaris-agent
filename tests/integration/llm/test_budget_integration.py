@@ -4,10 +4,10 @@ from decimal import Decimal
 
 import pytest
 
-from polaris.config import get_settings
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_usage import LLMUsageModel
-from polaris.llm.budget import BudgetExceededError, BudgetGate, _reset_for_tests
+from polaris.infra.config import get_settings
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_usage import LLMUsageModel
+from polaris.infra.llm.budget import BudgetExceededError, BudgetGate, _reset_for_tests
 
 
 @pytest.fixture(autouse=True)
@@ -41,7 +41,7 @@ def patch_session(monkeypatch, integration_db_engine):
         finally:
             session.close()
 
-    monkeypatch.setattr("polaris.llm.budget.get_session", fake_get_session)
+    monkeypatch.setattr("polaris.infra.llm.budget.get_session", fake_get_session)
     yield integration_db_engine
 
     with Session(bind=integration_db_engine) as cleanup:

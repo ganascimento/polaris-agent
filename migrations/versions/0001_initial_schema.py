@@ -9,8 +9,8 @@ Create Date: 2026-04-27
 from alembic import op
 from sqlalchemy import MetaData
 
-from polaris.db import models  # noqa: F401  (register all models on Base.metadata)
-from polaris.db.base import Base
+from polaris.infra.db import models  # noqa: F401  (register all models on Base.metadata)
+from polaris.infra.db.base import Base
 
 revision: str = "0001"
 down_revision: str | None = None

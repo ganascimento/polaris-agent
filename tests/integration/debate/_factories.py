@@ -96,11 +96,7 @@ def make_affordability_input(
         for m in range(5, 5 + months_count)
     )
     first_affordable = next(
-        (
-            m.reference_month
-            for m in months
-            if m.free_cashflow_after_purchase >= Decimal("0")
-        ),
+        (m.reference_month for m in months if m.free_cashflow_after_purchase >= Decimal("0")),
         None,
     )
     return _AffordabilityInput(

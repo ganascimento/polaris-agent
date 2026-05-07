@@ -4,8 +4,8 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from polaris.cards.service import CardsService
-from polaris.db.enums import InvoiceStatus
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.enums import InvoiceStatus
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
 from tests.integration.cards.conftest import make_invoice_row, make_line_row
 
 

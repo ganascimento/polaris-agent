@@ -6,7 +6,7 @@ from uuid import uuid4
 from sqlalchemy import text
 
 from polaris.alerts.repository import AlertHistoryRepository
-from polaris.db.models.alert_history import AlertHistoryModel
+from polaris.infra.db.models.alert_history import AlertHistoryModel
 
 
 def _wipe_history(session) -> None:

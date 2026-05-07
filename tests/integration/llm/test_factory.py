@@ -9,10 +9,10 @@ from langchain_openai import ChatOpenAI
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from polaris.config import get_settings
-from polaris.db.enums import LLMProvider
-from polaris.db.models.llm_config import LLMConfigModel
-from polaris.llm import LLMConfigService, get_llm
+from polaris.infra.config import get_settings
+from polaris.infra.db.enums import LLMProvider
+from polaris.infra.db.models.llm_config import LLMConfigModel
+from polaris.infra.llm import LLMConfigService, get_llm
 
 
 @pytest.fixture(autouse=True)
@@ -71,7 +71,7 @@ def test_get_llm_gemini_returns_chat_gemini(integration_db_session):
 def test_get_llm_uses_config_service_load_or_default(integration_db_session, monkeypatch):
     from datetime import datetime
 
-    from polaris.llm.domain.llm_config import LLMConfig
+    from polaris.infra.llm.domain.llm_config import LLMConfig
 
     fake_cfg = LLMConfig(
         id=1,
@@ -88,7 +88,7 @@ def test_get_llm_uses_config_service_load_or_default(integration_db_session, mon
 
         load_or_default = spy
 
-    monkeypatch.setattr("polaris.llm.factory.LLMConfigService", FakeService)
+    monkeypatch.setattr("polaris.infra.llm.factory.LLMConfigService", FakeService)
     chat = get_llm("test", session=integration_db_session)
     spy.assert_called_once()
     assert isinstance(_underlying(chat), ChatAnthropic)
@@ -151,7 +151,7 @@ def test_get_llm_without_session_persists_bootstrap_config(cli_db, monkeypatch):
 def test_get_llm_unsupported_provider_raises(integration_db_session, monkeypatch):
     from datetime import datetime
 
-    from polaris.llm.domain.llm_config import LLMConfig
+    from polaris.infra.llm.domain.llm_config import LLMConfig
 
     fake_provider = MagicMock()
     fake_provider.value = "future_provider"
@@ -170,6 +170,6 @@ def test_get_llm_unsupported_provider_raises(integration_db_session, monkeypatch
         def load_or_default(self):
             return fake_cfg
 
-    monkeypatch.setattr("polaris.llm.factory.LLMConfigService", FakeService)
+    monkeypatch.setattr("polaris.infra.llm.factory.LLMConfigService", FakeService)
     with pytest.raises(ValueError, match="not supported"):
         get_llm("test", session=integration_db_session)

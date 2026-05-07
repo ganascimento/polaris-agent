@@ -10,11 +10,11 @@ from polaris.cards.repository import (
     CreditCardRepository,
 )
 from polaris.cards.service import CardsService
-from polaris.db.enums import CreditCardBrand, InvoiceStatus
-from polaris.db.models.credit_card import CreditCardModel
-from polaris.db.models.credit_card_invoice import CreditCardInvoiceModel
-from polaris.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.enums import CreditCardBrand, InvoiceStatus
+from polaris.infra.db.models.credit_card import CreditCardModel
+from polaris.infra.db.models.credit_card_invoice import CreditCardInvoiceModel
+from polaris.infra.db.models.credit_card_invoice_line import CreditCardInvoiceLineModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
 from polaris.ingestion.parsers.invoice import (
     InvoiceParseResult,
     ParsedInvoiceHeader,

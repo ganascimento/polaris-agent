@@ -10,12 +10,12 @@ from typing import Any
 from loguru import logger
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import DebateStatus
 from polaris.debate.agents._base import BaseAgent
 from polaris.debate.domain.exceptions import TimeBudgetExceededError
 from polaris.debate.repository import DebateSessionRepository
 from polaris.debate.service import DebateService
 from polaris.debate.timeouts import DebateTimeouts, get_default_timeouts
+from polaris.infra.db.enums import DebateStatus
 
 SessionFactory = Callable[[], AbstractContextManager[Session]]
 

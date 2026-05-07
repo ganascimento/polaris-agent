@@ -6,7 +6,7 @@ from decimal import Decimal
 from sqlalchemy import text
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from polaris.db.models.market_rate import MarketRateModel
+from polaris.infra.db.models.market_rate import MarketRateModel
 
 
 def _select_all(session):

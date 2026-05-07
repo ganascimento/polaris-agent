@@ -6,7 +6,6 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from polaris.db.models.debate_session import DebateSessionModel
 from polaris.debate.domain.agent_message import (
     AgentMessage as DomainAgentMessage,
 )
@@ -44,6 +43,7 @@ from polaris.debate.domain.snapshot import (
 )
 from polaris.debate.schemas.agent_message import AgentMessage as PydanticAgentMessage
 from polaris.debate.schemas.agent_message import RespondsTo as PydanticRespondsTo
+from polaris.infra.db.models.debate_session import DebateSessionModel
 
 _SNAPSHOT_REQUIRED_KEYS = (
     "decision_request",
@@ -208,11 +208,7 @@ def _ap_from_legacy_cashflow(
         for m in cp.months
     )
     first_affordable = next(
-        (
-            m.reference_month
-            for m in months
-            if m.free_cashflow_after_purchase >= Decimal("0")
-        ),
+        (m.reference_month for m in months if m.free_cashflow_after_purchase >= Decimal("0")),
         None,
     )
     return AffordabilityProjection(

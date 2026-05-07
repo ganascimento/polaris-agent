@@ -2,12 +2,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from polaris.db.enums import ExpenseKind, SubscriptionSubcategory
 from polaris.expenses.domain.exceptions import (
     InvalidTemplateError,
     TemplateAlreadyActiveError,
     TemplateAlreadyDisabledError,
 )
+from polaris.infra.db.enums import ExpenseKind, SubscriptionSubcategory
 
 
 @dataclass

@@ -4,13 +4,13 @@ from uuid import uuid4
 
 import pytest
 
-from polaris.db.enums import ExpenseKind, SubscriptionSubcategory
 from polaris.expenses.domain.exceptions import (
     InvalidTemplateError,
     TemplateAlreadyActiveError,
     TemplateAlreadyDisabledError,
 )
 from polaris.expenses.domain.fixed_expense_template import FixedExpenseTemplate
+from polaris.infra.db.enums import ExpenseKind, SubscriptionSubcategory
 
 
 def _make(**overrides) -> FixedExpenseTemplate:
@@ -30,8 +30,6 @@ def _make(**overrides) -> FixedExpenseTemplate:
     )
     defaults.update(overrides)
     return FixedExpenseTemplate(**defaults)
-
-
 
 
 class TestPostInit:
@@ -82,8 +80,6 @@ class TestPostInit:
         assert t.subscription_subcategory is SubscriptionSubcategory.streaming
 
 
-
-
 class TestDisable:
     def test_marks_inactive_with_timestamp(self):
         t = _make()
@@ -96,8 +92,6 @@ class TestDisable:
         t = _make(active=False, disabled_at=datetime.now(UTC))
         with pytest.raises(TemplateAlreadyDisabledError):
             t.disable(datetime.now(UTC))
-
-
 
 
 class TestReactivate:
@@ -113,8 +107,6 @@ class TestReactivate:
             t.reactivate()
 
 
-
-
 class TestUpdateDefaultValue:
     def test_returns_true_on_change(self):
         t = _make(default_value=Decimal("2500"))
@@ -127,12 +119,10 @@ class TestUpdateDefaultValue:
         assert t.default_value == Decimal("2500")
 
 
-
-
 def test_domain_module_does_not_import_sqlalchemy_directly():
     """Source-level guard: the dataclass module itself doesn't bind SQLAlchemy.
 
-    Note: importing polaris.db.enums transitively loads polaris.db (which
+    Note: importing polaris.infra.db.enums transitively loads polaris.infra.db (which
     imports SQLAlchemy via its __init__.py), so a runtime sys.modules check
     is meaningless. We assert the source text instead — the domain file
     must not contain `import sqlalchemy`, `from sqlalchemy`, `pydantic`, or

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from polaris.config import Settings, get_settings
+from polaris.infra.config import Settings, get_settings
 
 _ALL_ENVS = (
     "TELEGRAM_BOT_TOKEN",

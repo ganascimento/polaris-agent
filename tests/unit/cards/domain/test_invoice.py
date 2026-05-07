@@ -8,7 +8,7 @@ from polaris.cards.domain.exceptions import (
     InvoiceNotReadyToCloseError,
 )
 from polaris.cards.domain.invoice import Invoice, InvoiceLine
-from polaris.db.enums import InvoiceStatus
+from polaris.infra.db.enums import InvoiceStatus
 
 
 def _line(value: Decimal, line_id: str = "L") -> InvoiceLine:
@@ -36,8 +36,6 @@ def _draft_invoice(**overrides) -> Invoice:
     )
     base.update(overrides)
     return Invoice(**base)
-
-
 
 
 def test_close_flips_status_and_sums_lines():
@@ -80,8 +78,6 @@ def test_close_already_closed_raises():
     assert exc_info.value.invoice_id == "inv-1"
 
 
-
-
 def test_is_overdue_when_closed_and_past_due_date():
     invoice = _draft_invoice(status=InvoiceStatus.closed, due_date=date(2026, 5, 5))
     assert invoice.is_overdue(date(2026, 5, 6)) is True
@@ -96,8 +92,6 @@ def test_is_overdue_false_when_closed_and_not_past_due():
     invoice = _draft_invoice(status=InvoiceStatus.closed, due_date=date(2026, 5, 5))
     assert invoice.is_overdue(date(2026, 5, 5)) is False
     assert invoice.is_overdue(date(2026, 5, 4)) is False
-
-
 
 
 def test_can_accept_purchase_when_draft():

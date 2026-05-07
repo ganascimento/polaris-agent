@@ -9,8 +9,8 @@ from polaris.alerts.domain.alert_config import AlertConfig
 from polaris.alerts.domain.services._date_utils import start_of_month_of
 from polaris.alerts.domain.services.rules import AlertRule, register
 from polaris.alerts.domain.services.triggers import AlertTrigger
-from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
-from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
+from polaris.infra.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.infra.db.models.fixed_expense_template import FixedExpenseTemplateModel
 
 
 class NewSubscriptionRule(AlertRule):

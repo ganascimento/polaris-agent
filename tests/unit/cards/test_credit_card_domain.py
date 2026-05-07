@@ -5,7 +5,7 @@ from polaris.cards.domain.exceptions import (
     CardClosingDayAlreadySetError,
     InvalidCreditCardError,
 )
-from polaris.db.enums import CreditCardBrand
+from polaris.infra.db.enums import CreditCardBrand
 
 
 def _make(**overrides) -> CreditCard:
