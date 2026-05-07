@@ -15,7 +15,8 @@ from pydantic import BaseModel, ValidationError
 import polaris.tools as _tool_modules  # noqa: F401  (side effect: register tool groups)
 from polaris.conversation._orchestrator_helpers import (
     build_classifier_system_prompt,
-    build_system_prompt,
+    build_dynamic_system_suffix,
+    build_static_system_prompt,
     render_budget_exceeded,
     render_tool_failed,
 )
@@ -31,7 +32,8 @@ from polaris.db.enums import ConversationState
 from polaris.i18n.service import LocaleConfigService
 from polaris.i18n.translator import t
 from polaris.llm.budget import BudgetExceededError
-from polaris.llm.factory import get_llm
+from polaris.llm.cache import cache_kwargs, cached_text_blocks
+from polaris.llm.factory import get_active_provider, get_llm
 from polaris.tools.envelope import Result, ResultCode
 from polaris.tools.registry import TOOL_GROUPS, ToolContext, get_group
 
@@ -144,13 +146,23 @@ async def run_orchestrator(
                 else:
                     cached = get_cached_group(service, telegram_user_id, now=effective_now)
                     if cached is None:
-                        cached = await _classify_group(message, locale, recent, effective_now)
-                        if cached in VALID_TOOL_GROUPS:
-                            set_cached_group(service, telegram_user_id, cached, now=effective_now)
+                        classified = await _classify_group(
+                            message, locale, recent, effective_now
+                        )
+                        if classified is not None:
+                            cached = classified
+                            set_cached_group(
+                                service, telegram_user_id, cached, now=effective_now
+                            )
                             # Release the SQLite write lock before _execute_in_group
                             # runs the (potentially long) tool-using LLM loop, so the
                             # usage callback (thread pool) can persist its row.
                             session.commit()
+                        else:
+                            # Fallback: run this turn in `system` but DO NOT cache,
+                            # so the next turn re-classifies instead of being pinned
+                            # to system for the whole TTL window.
+                            cached = "system"
                     response = await _execute_in_group(
                         cached,
                         service,
@@ -187,7 +199,11 @@ async def run_orchestrator(
 
 async def _classify_group(
     message: str, locale: str, recent: list[Exchange], now: datetime
-) -> str:
+) -> str | None:
+    """Returns the classified tool group, or None when classification failed.
+    The caller MUST treat None as an ephemeral fallback (run this turn in
+    `system` without caching) — caching the fallback would pin the user to
+    `system` for the entire TTL window after a single transient failure."""
     meta_tools = build_meta_tools()
     llm = get_llm("orchestrator").bind_tools(meta_tools)
     result = await llm.ainvoke(
@@ -205,9 +221,10 @@ async def _classify_group(
                 return chosen
             logger.warning("orchestrator: unknown route group {}", chosen)
     logger.warning(
-        "orchestrator: classification produced no route_to_* tool call; defaulting to system"
+        "orchestrator: classification produced no route_to_* tool call; "
+        "running this turn in system without caching"
     )
-    return "system"
+    return None
 
 
 async def _execute_in_group(
@@ -235,15 +252,22 @@ async def _execute_in_group(
         if name:
             by_name[name] = tool
 
+    provider = get_active_provider()
+    system_content = cached_text_blocks(
+        build_static_system_prompt(locale),
+        build_dynamic_system_suffix(recent, now=now),
+        provider=provider,
+    )
     messages: list[Any] = [
-        SystemMessage(content=build_system_prompt(locale, recent, now=now)),
+        SystemMessage(content=system_content),
         HumanMessage(content=message),
     ]
     retry_counts: dict[str, int] = {}
+    invoke_kwargs = cache_kwargs(provider)
     llm = get_llm("orchestrator").bind_tools(tools)
 
     while True:
-        ai_msg: AIMessage = await llm.ainvoke(messages)
+        ai_msg: AIMessage = await llm.ainvoke(messages, **invoke_kwargs)
         messages.append(ai_msg)
         tool_calls = getattr(ai_msg, "tool_calls", None) or []
         if not tool_calls:

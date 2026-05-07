@@ -264,6 +264,46 @@ def test_list_expenses_month_totals_independent_of_filter(cli_db):
         assert Decimal(totals["total_value"]) == Decimal("4160")
 
 
+def test_list_expenses_excludes_legacy_income_entries_from_entries_and_totals(cli_db):
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        tpl = _template_row(session, description="Aluguel", default_value=Decimal("2500"))
+        _entry_row(
+            session,
+            template=tpl,
+            reference_month="2026-04",
+            description="Aluguel",
+            value=Decimal("2500"),
+            paid=True,
+        )
+        _entry_row(
+            session,
+            template=None,
+            reference_month="2026-04",
+            description="Salario",
+            category="income",
+            value=Decimal("30000"),
+            due_date=date(2026, 4, 7),
+            paid=False,
+        )
+        session.commit()
+
+    args = ListExpensesInput.model_construct(
+        reference_month="2026-04", paid_only=False, unpaid_only=False, category=None
+    )
+    result = _list_expenses(args)
+
+    assert result.ok
+    assert result.data["total_count"] == 1
+    assert [entry["description"] for entry in result.data["entries"]] == ["Aluguel"]
+    totals = result.data["month_totals"]
+    assert totals["total_count"] == 1
+    assert Decimal(totals["total_paid_value"]) == Decimal("2500")
+    assert Decimal(totals["total_unpaid_value"]) == Decimal("0")
+    assert Decimal(totals["total_value"]) == Decimal("2500")
+
+
 
 
 def test_mark_expense_paid_by_id(cli_db):

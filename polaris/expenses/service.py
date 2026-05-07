@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -7,7 +8,7 @@ from loguru import logger
 from sqlalchemy.orm import Session
 
 from polaris.classification.taxonomy import coerce_category
-from polaris.db.enums import ExpenseKind, SubscriptionSubcategory
+from polaris.db.enums import ExpenseKind, SubscriptionSubcategory, TransactionCategory
 from polaris.expenses._embeddings import Embedder, HashingEmbedder
 from polaris.expenses.domain.bank_transaction import BankTransaction
 from polaris.expenses.domain.exceptions import (
@@ -47,6 +48,15 @@ from polaris.ingestion.parsers.statement import (
     StatementParseResult,
 )
 
+_INCOME_DESCRIPTION_RE = re.compile(
+    r"\b(sal[áa]rio|renda|ganho|faturamento|holerite|prolabore|pr[óo][- ]?labore)\b",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_income(description: str) -> bool:
+    return _INCOME_DESCRIPTION_RE.search(description) is not None
+
 
 @dataclass
 class PendingQuestion:
@@ -62,6 +72,7 @@ class DeltaSyncResult:
     disabled: list[FixedExpenseTemplate] = field(default_factory=list)
     unchanged: list[FixedExpenseTemplate] = field(default_factory=list)
     pending_questions: list[PendingQuestion] = field(default_factory=list)
+    skipped_income: list[ParsedFixedExpenseRow] = field(default_factory=list)
 
 
 class ExpensesService:
@@ -103,6 +114,27 @@ class ExpensesService:
         for d in decisions:
             if d.action == "create":
                 assert d.parsed_row is not None
+                if _looks_like_income(d.parsed_row.description):
+                    # The fixed-expense sheet is for OUTFLOWS; salary/renda rows
+                    # belong in user_income_history (tool: set_monthly_income).
+                    # Without this guard the row becomes a recurring R$X "expense"
+                    # that distorts every list/forecast.
+                    logger.warning(
+                        "delta_sync: skipping income-flavored row description={!r} "
+                        "value={} — register income via set_monthly_income",
+                        d.parsed_row.description,
+                        d.parsed_row.value,
+                    )
+                    parsed = parsed_by_desc.get(d.parsed_row.description.lower())
+                    if parsed is None:
+                        parsed = ParsedFixedExpenseRow(
+                            description=d.parsed_row.description,
+                            due_day=d.parsed_row.due_day,
+                            value=d.parsed_row.value,
+                            raw_row=d.parsed_row.raw_row,
+                        )
+                    result.skipped_income.append(parsed)
+                    continue
                 tpl = FixedExpenseTemplate(
                     id=None,
                     description=d.parsed_row.description,
@@ -316,6 +348,18 @@ class ExpensesService:
             len(active_templates),
         )
         for tpl in active_templates:
+            if tpl.category == TransactionCategory.income.value:
+                # Income belongs in user_income_history, never in fixed_expense_entry.
+                # Skip defensively so legacy or bypassed templates don't auto-recreate
+                # an outflow row every month.
+                logger.warning(
+                    "materialize_month: skipping income-category template id={} "
+                    "description={!r} — income is not an outflow",
+                    tpl.id,
+                    tpl.description,
+                )
+                result.skipped_income += 1
+                continue
             entry = FixedExpenseEntry(
                 id=None,
                 template_id=tpl.id,
@@ -335,11 +379,12 @@ class ExpensesService:
 
         logger.info(
             "materialize_month: completed for {} "
-            "(created={}, skipped_existing={}, skipped_inactive={})",
+            "(created={}, skipped_existing={}, skipped_inactive={}, skipped_income={})",
             reference_month,
             len(result.created),
             result.skipped_existing,
             result.skipped_inactive,
+            result.skipped_income,
         )
         return result
 
@@ -849,6 +894,7 @@ class MaterializationResult:
     created: list[FixedExpenseEntry] = field(default_factory=list)
     skipped_existing: int = 0
     skipped_inactive: int = 0
+    skipped_income: int = 0
     reference_month: str = ""
 
 

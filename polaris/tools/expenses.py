@@ -39,9 +39,10 @@ from polaris.tools.envelope import Result, ResultCode
 from polaris.tools.registry import ToolContext, ToolGroup, register_group
 
 META_TOOL_DESCRIPTION = (
-    "expenses: fixed/one-off expenses, templates, monthly entries, payments, "
+    "expenses: fixed/one-off OUTFLOWS — templates, monthly entries, payments, "
     "bank transactions, spend by category, category corrections. Route add/pay/"
-    "delete/register/retroactive expense capability questions here."
+    "delete/retroactive expense capability questions here. Do NOT route "
+    "salary/renda/income registration here — that belongs to analysis."
 )
 
 
@@ -679,8 +680,10 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     (
         "add_expense_template",
         (
-            "Create a new fixed_expense_template (master list entry). "
-            "Materialisation runs on the 1st of next month."
+            "Create a new fixed_expense_template (master list entry) for an "
+            "OUTFLOW. Materialisation runs on the 1st of next month. Do NOT "
+            "use this to register salary/renda/income — use set_monthly_income "
+            "(analysis group) instead; category 'income' is rejected."
         ),
         _add_expense_template,
         AddExpenseTemplateInput,
@@ -703,9 +706,11 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     (
         "add_one_shot_expense",
         (
-            "Create one-off fixed_expense_entry (template_id=null). due_date may "
-            "be past/present/future; past dates cover retroactive expenses. "
-            "reference_month is derived from due_date."
+            "Create one-off fixed_expense_entry (template_id=null) for an OUTFLOW. "
+            "due_date may be past/present/future; past dates cover retroactive "
+            "expenses. reference_month is derived from due_date. Do NOT use this "
+            "to register salary/renda/income — use set_monthly_income (analysis "
+            "group) instead; category 'income' is rejected."
         ),
         _add_one_shot_expense,
         AddOneShotExpenseInput,

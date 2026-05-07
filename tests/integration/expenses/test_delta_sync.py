@@ -51,6 +51,27 @@ def test_apply_delta_creates_new_template_for_new_row(
     assert result.updated == [] and result.disabled == []
 
 
+def test_apply_delta_skips_income_flavored_descriptions(
+    integration_db_session: Session,
+):
+    """Spreadsheets are for OUTFLOWS. A row whose description matches
+    salary/renda/holerite must not become a recurring fixed expense, otherwise
+    it appears as a R$X "bill" forever and breaks every list/forecast."""
+    service = ExpensesService(integration_db_session, embedder=FixedEmbedder())
+    result = service.apply_spreadsheet_delta(
+        _result(
+            _row("Aluguel", value=Decimal("2500")),
+            _row("Salário", value=Decimal("30000")),
+            _row("Holerite", value=Decimal("5000")),
+            _row("Renda extra", value=Decimal("800")),
+        )
+    )
+    created_descriptions = {t.description for t in result.created}
+    assert created_descriptions == {"Aluguel"}
+    skipped_descriptions = {r.description for r in result.skipped_income}
+    assert skipped_descriptions == {"Salário", "Holerite", "Renda extra"}
+
+
 def test_apply_delta_updates_value_for_changed_row(
     integration_db_session: Session,
 ):

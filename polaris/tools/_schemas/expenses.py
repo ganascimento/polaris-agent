@@ -31,6 +31,17 @@ def _validate_optional_description(value: str | None) -> str | None:
     return _validate_description(value)
 
 
+def _reject_income_category(
+    value: TransactionCategory | None,
+) -> TransactionCategory | None:
+    if value is TransactionCategory.income:
+        raise ValueError(
+            "category 'income' is not valid for fixed expenses; "
+            "use set_monthly_income to register salary/renda"
+        )
+    return value
+
+
 class ListExpensesInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -40,6 +51,7 @@ class ListExpensesInput(BaseModel):
     category: TransactionCategory | None = None
 
     _v_ref = field_validator("reference_month")(lambda v: _validate_reference_month(v))
+    _v_category = field_validator("category")(lambda v: _reject_income_category(v))
 
     @model_validator(mode="after")
     def _check_mutex(self) -> "ListExpensesInput":
@@ -95,6 +107,7 @@ class AddExpenseTemplateInput(BaseModel):
     commitment_id: str | None = None
 
     _v_desc = field_validator("description")(lambda v: _validate_description(v))
+    _v_category = field_validator("category")(lambda v: _reject_income_category(v))
 
     @model_validator(mode="after")
     def _check_long_term_requires_commitment(self) -> "AddExpenseTemplateInput":
@@ -113,6 +126,7 @@ class UpdateExpenseTemplateInput(BaseModel):
     new_category: TransactionCategory | None = None
 
     _v_desc = field_validator("description")(lambda v: _validate_optional_description(v))
+    _v_new_category = field_validator("new_category")(lambda v: _reject_income_category(v))
 
     @model_validator(mode="after")
     def _check_identifier_and_field(self) -> "UpdateExpenseTemplateInput":
@@ -154,6 +168,7 @@ class AddOneShotExpenseInput(BaseModel):
     category: TransactionCategory
 
     _v_desc = field_validator("description")(lambda v: _validate_description(v))
+    _v_category = field_validator("category")(lambda v: _reject_income_category(v))
 
 
 class ListExpenseTemplatesInput(BaseModel):
@@ -273,3 +288,15 @@ class CorrectTransactionCategoryInput(BaseModel):
         if not stripped:
             raise ValueError("record_id must not be empty")
         return stripped
+
+    @model_validator(mode="after")
+    def _check_income_only_for_bank_transactions(self) -> "CorrectTransactionCategoryInput":
+        if (
+            self.new_category is TransactionCategory.income
+            and self.source_type != "bank_transaction"
+        ):
+            raise ValueError(
+                "category 'income' is only valid for bank transactions; "
+                "fixed expenses and credit-card purchases are outflows"
+            )
+        return self

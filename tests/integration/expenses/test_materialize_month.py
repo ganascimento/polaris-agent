@@ -78,6 +78,39 @@ def test_idempotent_re_run_does_not_duplicate(integration_db_session: Session):
     assert count == 1
 
 
+def test_skips_income_category_templates(integration_db_session: Session):
+    """Income belongs in user_income_history, never in fixed_expense_entry.
+    Even if a template with category=income reaches the DB (legacy / bypass),
+    materialisation must skip it to avoid recreating an outflow row monthly."""
+    _seed_template(integration_db_session, description="Aluguel")
+    repo = FixedExpenseTemplateRepository(integration_db_session)
+    saved = repo.upsert(
+        FixedExpenseTemplate(
+            id=None,
+            description="Salário",
+            category="income",
+            due_day=5,
+            default_value=Decimal("30000"),
+            kind=ExpenseKind.recurring,
+            subscription_subcategory=None,
+            commitment_id=None,
+            active=True,
+            created_at=None,
+            disabled_at=None,
+            ingestion_id=None,
+        )
+    )
+    assert saved.id is not None
+
+    service = ExpensesService(integration_db_session)
+    result = service.materialize_month("2026-04")
+
+    descriptions = {e.description for e in result.created}
+    assert "Salário" not in descriptions
+    assert "Aluguel" in descriptions
+    assert result.skipped_income == 1
+
+
 def test_skips_inactive_templates(integration_db_session: Session):
     _seed_template(integration_db_session, description="Aluguel", active=True)
     _seed_template(integration_db_session, description="Internet", active=True)

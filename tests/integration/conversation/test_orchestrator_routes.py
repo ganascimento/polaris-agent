@@ -69,6 +69,56 @@ class _FakeLLM:
         return self.responses.pop(0)
 
 
+@pytest.mark.asyncio
+async def test_classifier_fallback_runs_in_system_without_caching(cli_db, monkeypatch):
+    """When the classifier emits no `route_to_*` call, the orchestrator must
+    run THIS turn in `system` but NOT cache the fallback — otherwise a single
+    transient classification miss pins the user to `system` for the entire
+    state TTL window. Regression for the bug where `system` was returned and
+    silently cached as if it were a successful classification."""
+    from polaris.conversation.service import ConversationSessionService
+    from polaris.conversation.tool_group_cache import get_cached_group
+    from polaris.db import engine as _engine_module
+
+    marker = _make_marker_tool("system")
+    original_get_tools = TOOL_GROUPS["system"].get_tools
+    TOOL_GROUPS["system"].get_tools = lambda ctx: [marker]
+    try:
+        # Classifier emits NO tool_calls → orchestrator falls back to system.
+        fake = _FakeLLM(
+            [
+                AIMessage(content="", tool_calls=[]),
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "marker_system",
+                            "args": {},
+                            "id": "t1",
+                            "type": "tool_call",
+                        }
+                    ],
+                ),
+                AIMessage(content="resolved-fallback"),
+            ]
+        )
+        monkeypatch.setattr(
+            "polaris.conversation.orchestrator.get_llm",
+            lambda role: fake,
+        )
+        response = await run_orchestrator("vague hint", 4242, now=_now())
+        assert response == "resolved-fallback"
+
+        # Cache must be empty so the next turn reclassifies.
+        with _engine_module.get_session() as session:
+            cached = get_cached_group(
+                ConversationSessionService(session), 4242, now=_now()
+            )
+        assert cached is None
+    finally:
+        TOOL_GROUPS["system"].get_tools = original_get_tools
+
+
 @pytest.mark.parametrize("group", GROUPS)
 @pytest.mark.asyncio
 async def test_each_route_to_dispatches_correct_group(cli_db, monkeypatch, group: str):

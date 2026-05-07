@@ -80,6 +80,19 @@ _PROVIDER_FACTORIES: dict[
 }
 
 
+def get_active_provider(*, session: Session | None = None) -> LLMProvider:
+    """Return the currently configured provider without instantiating a chat
+    model. Used by call sites that want to inject provider-specific kwargs
+    (e.g. Anthropic prompt-cache breakpoints) alongside `get_llm()`."""
+    owns_session = session is None
+    ctx = get_session() if session is None else nullcontext(session)
+    with ctx as effective_session:
+        config = LLMConfigService(effective_session).load_or_default()
+        if owns_session:
+            effective_session.commit()
+    return config.provider
+
+
 def get_llm(role: str, *, session: Session | None = None) -> Any:
     if not role:
         raise ValueError("role must not be empty")

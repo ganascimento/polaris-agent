@@ -23,6 +23,7 @@ from polaris.bot.handlers._typing import typing_indicator
 from polaris.bot.handlers.callback_handler import handle_callback
 from polaris.bot.handlers.file_handler import handle_document
 from polaris.bot.handlers.voice_handler import handle_voice
+from polaris.bot.sender import safe_reply
 from polaris.conversation.orchestrator import run_orchestrator
 from polaris.db import engine as _engine_module
 from polaris.db.enums import ConversationState
@@ -102,7 +103,7 @@ async def handle_message(update: Update, _context: ContextTypes.DEFAULT_TYPE) ->
 
     async with typing_indicator(chat):
         response = await run_orchestrator(message.text, user.id)
-    await message.reply_text(strip_markdown(response))
+    await safe_reply(message, strip_markdown(response))
 
 
 def register_handlers(application: Application) -> None:

@@ -2,7 +2,7 @@ from datetime import datetime
 
 from polaris.conversation.domain.conversation_session import Exchange
 from polaris.i18n.translator import t
-from polaris.llm.prompt_context import with_today
+from polaris.llm.prompt_context import today_preamble, with_today
 
 _CAPABILITIES = """\
 Capabilities:
@@ -18,10 +18,13 @@ Capabilities:
 
 Tool groups:
 - expenses : fixed-expense templates, monthly entries, payments, one-off expenses
+             (OUTFLOWS only — never income/salary/renda)
 - cards    : credit cards, invoices, installment purchases
 - forecasts: projected balance, long-term commitments, spending patterns
 - alerts   : alert catalog, enable/disable, thresholds, recent triggers
-- analysis : purchase-decision debate, recent decisions
+- analysis : purchase-decision debate, recent decisions, AND monthly income
+             (salário/renda/ganho/faturamento) — set/list/delete income records,
+             "quanto sobra no fim do mês"
 - system   : platform only: locale, LLM config/spend, market rates, status. Do not route
              domain capability questions here; choose expenses/cards/forecasts/etc so the
              active tool descriptions answer what is possible."""
@@ -49,12 +52,11 @@ def build_classifier_system_prompt(
     return with_today(body, now=now)
 
 
-def build_system_prompt(
-    locale: str,
-    recent_exchanges: list[Exchange],
-    *,
-    now: datetime | None = None,
-) -> str:
+def build_static_system_prompt(locale: str) -> str:
+    """Static portion of the orchestrator system prompt — header + capabilities.
+    Stable across turns for a given locale, so it is the natural unit to wrap
+    in a prompt-cache breakpoint on Anthropic.
+    """
     header = (
         "You are Polaris, a Telegram personal assistant. Finance is the first live "
         "domain; do not call yourself a finance bot or promise domains absent below.\n\n"
@@ -77,14 +79,45 @@ def build_system_prompt(
         "a past due_date, so answer YES (and call the tool if the user provided enough "
         "detail). Do not refuse based on the word 'retroactive'."
     )
-    body = f"{header}\n\n{_CAPABILITIES}"
+    return f"{header}\n\n{_CAPABILITIES}"
+
+
+def build_dynamic_system_suffix(
+    recent_exchanges: list[Exchange],
+    *,
+    now: datetime | None = None,
+) -> str:
+    """Dynamic portion of the orchestrator system prompt — today's date and
+    recent conversation history. Sits in an uncached block on Anthropic so
+    the static prefix above remains cacheable across turns.
+    """
+    parts: list[str] = [today_preamble(now=now)]
     if recent_exchanges:
         history_lines: list[str] = []
         for ex in recent_exchanges[-10:]:
             history_lines.append(f"user: {ex.user}")
             history_lines.append(f"bot: {ex.bot}")
-        history = "\n".join(history_lines)
-        body = f"{body}\n\nRecent conversation:\n{history}"
+        parts.append("Recent conversation:\n" + "\n".join(history_lines))
+    return "\n\n".join(parts)
+
+
+def build_system_prompt(
+    locale: str,
+    recent_exchanges: list[Exchange],
+    *,
+    now: datetime | None = None,
+) -> str:
+    """Single-string flattening of the static + history parts. Used by tests
+    and any non-cache-aware callers; the orchestrator's tool-loop path builds
+    the SystemMessage directly from the two parts to enable Anthropic
+    prompt caching."""
+    body = build_static_system_prompt(locale)
+    if recent_exchanges:
+        history_lines: list[str] = []
+        for ex in recent_exchanges[-10:]:
+            history_lines.append(f"user: {ex.user}")
+            history_lines.append(f"bot: {ex.bot}")
+        body = f"{body}\n\nRecent conversation:\n" + "\n".join(history_lines)
     return with_today(body, now=now)
 
 

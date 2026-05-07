@@ -15,7 +15,14 @@ from polaris.debate.domain.services.confidence_guard import apply_data_quality_g
 from polaris.debate.domain.snapshot import Snapshot
 from polaris.debate.mapper import AgentMessageMapper, SnapshotMapper
 from polaris.debate.schemas.agent_message import AgentMessage as PydanticAgentMessage
-from polaris.llm import structured_output, with_today
+from polaris.llm import (
+    cache_kwargs,
+    cached_text_blocks,
+    detect_provider,
+    structured_output,
+    today_preamble,
+    with_today,
+)
 
 
 @dataclass(frozen=True)
@@ -59,13 +66,42 @@ class BaseAgent(ABC):
         deadline_s: float = 25.0,
     ) -> AgentMessage:
         _ = deadline_s  # accepted; actual enforcement is feature 65
-        prompt_user = self._format_user_prompt(snapshot, visibility)
         chat = self._llm_factory(role=self._log_role)
+        provider = detect_provider(chat)
+
+        # System: agent prompt is a class constant (cacheable across the 3
+        # rounds the same agent runs against the same snapshot). today_preamble
+        # changes daily and would invalidate the prefix, so it sits in an
+        # uncached block on Anthropic; non-Anthropic providers see one string.
+        system_content = (
+            cached_text_blocks(
+                self.system_prompt, today_preamble(), provider=provider
+            )
+            if provider is not None
+            else with_today(self.system_prompt)
+        )
+
+        # Human: snapshot is identical across the 3 rounds for the same agent
+        # (the bulky part — easily 1k+ tokens), so it goes in the cached block.
+        # Visibility (prior agent messages) and instructions grow per round.
+        snapshot_block = self._format_snapshot_block(snapshot)
+        dynamic_block = self._format_dynamic_block(visibility)
+        human_content = (
+            cached_text_blocks(snapshot_block, dynamic_block, provider=provider)
+            if provider is not None
+            else f"{snapshot_block}\n\n{dynamic_block}"
+        )
+
         messages = [
-            SystemMessage(content=with_today(self.system_prompt)),
-            HumanMessage(content=prompt_user),
+            SystemMessage(content=system_content),
+            HumanMessage(content=human_content),
         ]
-        pyd_msg = structured_output(chat, PydanticAgentMessage, messages)
+        pyd_msg = structured_output(
+            chat,
+            PydanticAgentMessage,
+            messages,
+            invoke_kwargs=cache_kwargs(provider) if provider is not None else None,
+        )
         domain_msg = AgentMessageMapper.to_domain(pyd_msg)
 
         if domain_msg.agent != self.agent_name:
@@ -87,18 +123,25 @@ class BaseAgent(ABC):
         return apply_data_quality_guard(domain_msg, snapshot.data_quality)
 
     def _format_user_prompt(self, snapshot: Snapshot, visibility: AgentVisibility) -> str:
+        return (
+            f"{self._format_snapshot_block(snapshot)}\n\n"
+            f"{self._format_dynamic_block(visibility)}"
+        )
+
+    def _format_snapshot_block(self, snapshot: Snapshot) -> str:
         snapshot_json = json.dumps(
             SnapshotMapper.to_prompt_dict(snapshot, agent_name=self.agent_name.value),
             separators=(",", ":"),
         )
+        return f"# Snapshot\n{snapshot_json}"
+
+    def _format_dynamic_block(self, visibility: AgentVisibility) -> str:
         visibility_block = self._format_visibility(visibility)
         instructions = (
             f"Respond using the AgentMessage schema. "
             f"Set agent='{self.agent_name.value}', round={visibility.round}."
         )
         return (
-            "# Snapshot\n"
-            f"{snapshot_json}\n\n"
             "# Prior agent messages\n"
             f"{visibility_block}\n\n"
             "# Instructions\n"

@@ -14,10 +14,12 @@ from pydantic import ValidationError
 
 from polaris.tools._schemas.expenses import (
     AddExpenseTemplateInput,
+    AddOneShotExpenseInput,
     CorrectTransactionCategoryInput,
     GetSpendByCategoryInput,
     ListExpensesInput,
     MarkExpensePaidInput,
+    UpdateExpenseTemplateInput,
     UpdateExpenseValueInput,
 )
 
@@ -59,6 +61,10 @@ class TestListExpensesInput:
     def test_category_is_valid(self):
         obj = ListExpensesInput(category="food")
         assert obj.category == "food"
+
+    def test_income_category_raises(self):
+        with pytest.raises(ValidationError, match="fixed expenses"):
+            ListExpensesInput(category="income")
 
 
 
@@ -241,6 +247,32 @@ class TestAddExpenseTemplateInput:
                 nonexistent=True,
             )
 
+    def test_income_category_raises(self):
+        with pytest.raises(ValidationError, match="fixed expenses"):
+            AddExpenseTemplateInput(
+                description="Salario",
+                default_value=Decimal("30000.00"),
+                due_day=7,
+                category="income",
+            )
+
+
+class TestUpdateExpenseTemplateInput:
+    def test_income_category_raises(self):
+        with pytest.raises(ValidationError, match="fixed expenses"):
+            UpdateExpenseTemplateInput(description="Salario", new_category="income")
+
+
+class TestAddOneShotExpenseInput:
+    def test_income_category_raises(self):
+        with pytest.raises(ValidationError, match="fixed expenses"):
+            AddOneShotExpenseInput(
+                description="Salario",
+                value=Decimal("30000.00"),
+                due_date=date(2026, 5, 7),
+                category="income",
+            )
+
 
 
 
@@ -287,6 +319,30 @@ class TestCorrectTransactionCategoryInput:
                 source_type="bank_transaction",
                 record_id="some-id",
                 new_category="invalid_cat",
+            )
+
+    def test_income_allowed_for_bank_transaction(self):
+        obj = CorrectTransactionCategoryInput(
+            source_type="bank_transaction",
+            record_id="some-id",
+            new_category="income",
+        )
+        assert obj.new_category == "income"
+
+    def test_income_rejected_for_fixed_expense_entry(self):
+        with pytest.raises(ValidationError, match="only valid for bank transactions"):
+            CorrectTransactionCategoryInput(
+                source_type="fixed_expense_entry",
+                record_id="some-id",
+                new_category="income",
+            )
+
+    def test_income_rejected_for_credit_card_invoice_line(self):
+        with pytest.raises(ValidationError, match="only valid for bank transactions"):
+            CorrectTransactionCategoryInput(
+                source_type="credit_card_invoice_line",
+                record_id="some-id",
+                new_category="income",
             )
 
     def test_empty_record_id_raises(self):

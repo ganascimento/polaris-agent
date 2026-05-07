@@ -6,7 +6,7 @@ from sqlalchemy import asc, desc, func, select, text, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
-from polaris.db.enums import SubscriptionSubcategory
+from polaris.db.enums import SubscriptionSubcategory, TransactionCategory
 from polaris.db.models.bank_transaction import BankTransactionModel
 from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
 from polaris.db.models.fixed_expense_template import FixedExpenseTemplateModel
@@ -25,6 +25,19 @@ def _fold(s: str) -> str:
     SQLite has no native unaccent; we fetch a wider set and filter in Python."""
     nfd = unicodedata.normalize("NFD", s)
     return "".join(c for c in nfd if not unicodedata.combining(c)).lower()
+
+
+_INCOME_CATEGORY = TransactionCategory.income.value
+
+
+def _exclude_income(conditions: list, category: str | None) -> list:
+    """Append a defensive `category != "income"` filter when the caller did
+    not pin a specific category. Income is valid in `bank_transaction` (salary
+    deposits) but never in `fixed_expense_entry`; this guards against legacy
+    rows or any path that bypasses the schema-level guards."""
+    if category is None:
+        conditions.append(FixedExpenseEntryModel.category != _INCOME_CATEGORY)
+    return conditions
 
 
 class FixedExpenseTemplateRepository:
@@ -470,6 +483,7 @@ class FixedExpenseEntryRepository:
             conditions.append(FixedExpenseEntryModel.due_date >= due_from)
         if due_to is not None:
             conditions.append(FixedExpenseEntryModel.due_date <= due_to)
+        _exclude_income(conditions, category=None)
         rows = self._session.scalars(
             select(FixedExpenseEntryModel)
             .where(*conditions)
@@ -489,6 +503,7 @@ class FixedExpenseEntryRepository:
             conditions.append(FixedExpenseEntryModel.paid.is_(paid))
         if category is not None:
             conditions.append(FixedExpenseEntryModel.category == category)
+        _exclude_income(conditions, category=category)
         rows = self._session.scalars(
             select(FixedExpenseEntryModel)
             .where(*conditions)
@@ -505,6 +520,7 @@ class FixedExpenseEntryRepository:
             .where(
                 FixedExpenseEntryModel.reference_month == reference_month,
                 FixedExpenseEntryModel.paid.is_(False),
+                FixedExpenseEntryModel.category != _INCOME_CATEGORY,
             )
             .order_by(asc(FixedExpenseEntryModel.due_date), asc(FixedExpenseEntryModel.id))
         ).all()
@@ -522,6 +538,7 @@ class FixedExpenseEntryRepository:
             select(FixedExpenseEntryModel)
             .where(
                 FixedExpenseEntryModel.reference_month == reference_month,
+                FixedExpenseEntryModel.category != _INCOME_CATEGORY,
             )
             .order_by(asc(FixedExpenseEntryModel.due_date), asc(FixedExpenseEntryModel.id))
         ).all()
@@ -540,6 +557,7 @@ class FixedExpenseEntryRepository:
             .where(
                 FixedExpenseEntryModel.reference_month >= since_month,
                 FixedExpenseEntryModel.reference_month <= until_month,
+                FixedExpenseEntryModel.category != _INCOME_CATEGORY,
             )
             .order_by(
                 asc(FixedExpenseEntryModel.reference_month),

@@ -34,7 +34,9 @@ from polaris.tools.registry import ToolContext, ToolGroup, register_group
 
 META_TOOL_DESCRIPTION = (
     "analysis: evaluate purchase decisions via debate; record/list/delete monthly "
-    "income history; list prior decisions"
+    "income (salário/renda/ganho/faturamento) — route ALL salary/income "
+    "registration here, never to expenses; list prior decisions; "
+    "'quanto sobra no fim do mês' style questions."
 )
 
 

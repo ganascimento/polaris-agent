@@ -64,9 +64,15 @@ def structured_output(
     messages: Sequence[BaseMessage],
     *,
     max_retries: int = 2,
+    invoke_kwargs: dict | None = None,
 ) -> BaseModel:
+    """`invoke_kwargs` is bound onto the structured-output runnable so that
+    extra request fields (e.g. Anthropic `cache_control`) survive the
+    `with_structured_output(...)` rewrap and reach the underlying chat call."""
     _validate_inputs(schema, messages, max_retries)
     runnable = chat.with_structured_output(schema)
+    if invoke_kwargs:
+        runnable = runnable.bind(**invoke_kwargs)
     total = max_retries + 1
     last_error: Exception | None = None
     current = list(messages)
@@ -102,9 +108,12 @@ async def astructured_output(
     messages: Sequence[BaseMessage],
     *,
     max_retries: int = 2,
+    invoke_kwargs: dict | None = None,
 ) -> BaseModel:
     _validate_inputs(schema, messages, max_retries)
     runnable = chat.with_structured_output(schema)
+    if invoke_kwargs:
+        runnable = runnable.bind(**invoke_kwargs)
     total = max_retries + 1
     last_error: Exception | None = None
     current = list(messages)

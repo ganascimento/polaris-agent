@@ -14,6 +14,7 @@ from polaris.audio import AudioBackendUnavailableError, AudioTranscriptionError,
 from polaris.bot.gateway import authorize_or_log
 from polaris.bot.handlers._format import strip_markdown
 from polaris.bot.handlers._typing import typing_indicator
+from polaris.bot.sender import safe_reply
 from polaris.config import get_settings
 from polaris.conversation.orchestrator import run_orchestrator
 from polaris.conversation.service import ConversationSessionService
@@ -136,6 +137,6 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                 user.id,
                 transcription.confidence,
             )
-            await message.reply_text(strip_markdown(response))
+            await safe_reply(message, strip_markdown(response))
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
