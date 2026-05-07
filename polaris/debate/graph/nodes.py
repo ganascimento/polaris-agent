@@ -5,6 +5,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from typing import Any
 
+from loguru import logger
 from sqlalchemy.orm import Session
 
 from polaris.conversation.service import ConversationSessionService
@@ -147,6 +148,13 @@ def make_r3_node(
 def make_judge_node(judge_fn: Callable[[dict], dict[str, Any]]):
     def _node(state: dict) -> dict:
         verdict_dict = judge_fn(state)
+        logger.info(
+            "debate.judge_completed id={} recommendation={} confidence={} caveats={}",
+            state.get("debate_id"),
+            verdict_dict.get("recommendation"),
+            verdict_dict.get("confidence"),
+            verdict_dict.get("caveats"),
+        )
         return {"verdict": verdict_dict}
 
     return _node
@@ -162,6 +170,11 @@ def make_format_node(
             text = formatter_fn(state, deadline_s=deadline_s)
         else:
             text = formatter_fn(state)
+        logger.info(
+            "debate.format_completed id={} chars={}",
+            state.get("debate_id"),
+            len(text or ""),
+        )
         if session_factory is not None and state.get("verdict") is not None:
             from polaris.debate.repository import DebateSessionRepository
 

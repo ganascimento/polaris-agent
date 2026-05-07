@@ -32,7 +32,6 @@ def _make(**overrides) -> FixedExpenseTemplate:
     return FixedExpenseTemplate(**defaults)
 
 
-# ── __post_init__ ────────────────────────────────────────────────────────
 
 
 class TestPostInit:
@@ -83,7 +82,6 @@ class TestPostInit:
         assert t.subscription_subcategory is SubscriptionSubcategory.streaming
 
 
-# ── disable ──────────────────────────────────────────────────────────────
 
 
 class TestDisable:
@@ -100,7 +98,6 @@ class TestDisable:
             t.disable(datetime.now(UTC))
 
 
-# ── reactivate ───────────────────────────────────────────────────────────
 
 
 class TestReactivate:
@@ -116,7 +113,6 @@ class TestReactivate:
             t.reactivate()
 
 
-# ── update_default_value ─────────────────────────────────────────────────
 
 
 class TestUpdateDefaultValue:
@@ -131,7 +127,6 @@ class TestUpdateDefaultValue:
         assert t.default_value == Decimal("2500")
 
 
-# ── purity smoke ─────────────────────────────────────────────────────────
 
 
 def test_domain_module_does_not_import_sqlalchemy_directly():

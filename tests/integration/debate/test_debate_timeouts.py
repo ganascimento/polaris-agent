@@ -81,7 +81,6 @@ def _create_debate(factory: sessionmaker) -> str:
         return debate.id
 
 
-# ---- Settings ----
 
 
 def test_settings_loaded_from_env(monkeypatch):
@@ -104,7 +103,6 @@ def test_get_default_timeouts_uses_settings(monkeypatch):
     get_settings.cache_clear()
 
 
-# ---- Per-call runner timeouts ----
 
 
 def test_round_1_timeout_becomes_failure():
@@ -239,7 +237,6 @@ def test_round_3_timeout_does_not_block_next_agent():
     assert elapsed < 0.4
 
 
-# ---- Formatter timeout ----
 
 
 def _make_verdict():
@@ -278,7 +275,6 @@ def test_formatter_timeout_falls_back():
     assert elapsed < 0.4
 
 
-# ---- Orchestrator ----
 
 
 def _ok_agent(agent: AgentName):

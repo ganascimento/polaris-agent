@@ -104,6 +104,11 @@ async def run_orchestrator(
                     if audio_outcome == "yes":
                         message = audio_payload.get("transcript", "") or message
                         service.reset_to_idle(telegram_user_id, now=effective_now)
+                        # Commit before any LLM call so the SQLite write lock is
+                        # released — otherwise the usage callback (thread pool)
+                        # races against this transaction and times out at
+                        # busy_timeout. WAL allows readers but only one writer.
+                        session.commit()
                         active_state = None
                     elif audio_outcome == "no":
                         service.reset_to_idle(telegram_user_id, now=effective_now)
@@ -142,6 +147,10 @@ async def run_orchestrator(
                         cached = await _classify_group(message, locale, recent, effective_now)
                         if cached in VALID_TOOL_GROUPS:
                             set_cached_group(service, telegram_user_id, cached, now=effective_now)
+                            # Release the SQLite write lock before _execute_in_group
+                            # runs the (potentially long) tool-using LLM loop, so the
+                            # usage callback (thread pool) can persist its row.
+                            session.commit()
                     response = await _execute_in_group(
                         cached,
                         service,
@@ -306,6 +315,12 @@ async def _execute_in_group(
                     locale=locale,
                     description=tool_result.error.message,
                 )
+
+            if tool_result.ok and call_name == "evaluate_purchase":
+                data = envelope_dict.get("data") or {}
+                formatted_response = data.get("formatted_response")
+                if data.get("status") == "completed" and formatted_response:
+                    return str(formatted_response)
 
             messages.append(
                 ToolMessage(

@@ -209,7 +209,6 @@ def test_refresh_failure_keeps_old_values(monkeypatch, log_sink):
     @contextmanager
     def broken():
         raise RuntimeError("boom")
-        yield  # pragma: no cover
 
     monkeypatch.setattr("polaris.llm.budget.get_session", broken)
 
@@ -229,7 +228,6 @@ def test_refresh_failure_cold_start_permissive(monkeypatch, log_sink):
     @contextmanager
     def broken():
         raise RuntimeError("boom")
-        yield  # pragma: no cover
 
     monkeypatch.setattr("polaris.llm.budget.get_session", broken)
 

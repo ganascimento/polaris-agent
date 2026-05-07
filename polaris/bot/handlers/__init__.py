@@ -18,6 +18,7 @@ from telegram.ext import (
 )
 
 from polaris.bot.gateway import authorize_or_log
+from polaris.bot.handlers._format import strip_markdown
 from polaris.bot.handlers._typing import typing_indicator
 from polaris.bot.handlers.callback_handler import handle_callback
 from polaris.bot.handlers.file_handler import handle_document
@@ -101,7 +102,7 @@ async def handle_message(update: Update, _context: ContextTypes.DEFAULT_TYPE) ->
 
     async with typing_indicator(chat):
         response = await run_orchestrator(message.text, user.id)
-    await message.reply_text(response)
+    await message.reply_text(strip_markdown(response))
 
 
 def register_handlers(application: Application) -> None:

@@ -19,6 +19,10 @@ def unknown_file() -> str:
     return t("bot.unknown_file")
 
 
+def download_timeout() -> str:
+    return t("bot.download_timeout")
+
+
 def budget_exceeded(*, spent: object, limit: object) -> str:
     return t("bot.budget_exceeded", spent=spent, limit=limit)
 

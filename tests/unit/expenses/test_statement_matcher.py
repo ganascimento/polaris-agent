@@ -76,7 +76,6 @@ class FakeEmbedder:
         return [self.mapping[t] for t in texts]
 
 
-# ── dedup ────────────────────────────────────────────────────────────────
 
 
 def test_duplicate_via_external_id():
@@ -130,7 +129,6 @@ def test_new_transaction_when_no_existing():
     assert decisions[0].action == "new_transaction"
 
 
-# ── match-to-entry ───────────────────────────────────────────────────────
 
 
 def test_match_to_entry_when_unique_candidate():

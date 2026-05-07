@@ -6,8 +6,6 @@ from polaris.expenses._embeddings import (
     cosine_similarity,
 )
 
-# ── HashingEmbedder ──────────────────────────────────────────────────────
-
 
 class TestHashingEmbedder:
     def test_identical_text_full_similarity(self):
@@ -64,7 +62,6 @@ class TestHashingEmbedder:
         assert vec[expected_idx] == pytest.approx(1.0, abs=1e-9)
 
 
-# ── cosine_similarity ────────────────────────────────────────────────────
 
 
 class TestCosineSimilarity:
@@ -84,7 +81,6 @@ class TestCosineSimilarity:
             cosine_similarity([1.0], [1.0, 0.0])
 
 
-# ── LLMEmbedder ──────────────────────────────────────────────────────────
 
 
 class TestLLMEmbedder:

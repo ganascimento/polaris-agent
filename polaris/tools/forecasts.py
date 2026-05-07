@@ -17,18 +17,12 @@ from polaris.tools.envelope import Result, ResultCode
 from polaris.tools.registry import ToolContext, ToolGroup, register_group
 
 META_TOOL_DESCRIPTION = (
-    "forecasts and pattern insights — projected balance, card-freed schedule, "
-    "spending patterns, monthly comparisons"
+    "forecasts: projected balance, freed card installments, commitments, patterns, comparisons"
 )
 
 
 def _decimal(d: Decimal) -> str:
     return str(d)
-
-
-# ---------------------------------------------------------------------------
-# Handlers
-# ---------------------------------------------------------------------------
 
 
 def _forecast_month_close(args: ForecastMonthCloseInput) -> Result:
@@ -140,11 +134,6 @@ def _get_pattern_insights(args: GetPatternInsightsInput) -> Result:
     )
 
 
-# ---------------------------------------------------------------------------
-# Wrapping + registration
-# ---------------------------------------------------------------------------
-
-
 def _wrap(handler, model, name: str):
     def _wrapped(**kwargs) -> Result:
         try:
@@ -167,18 +156,15 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     (
         "forecast_month_close",
         (
-            "Projected balance at end of month: current bank balance minus open "
-            "fixed-expense entries and draft invoices due in the remaining month."
+            "Project end-of-month balance from current bank balance, open fixed expenses, "
+            "and draft card invoices due this month."
         ),
         _forecast_month_close,
         ForecastMonthCloseInput,
     ),
     (
         "forecast_card_freed",
-        (
-            "How much credit-card spend is freed in each of the next horizon_months "
-            "as installment purchases finish."
-        ),
+        ("Amount of card spend freed per month as installments finish over horizon_months."),
         _forecast_card_freed,
         ForecastCardFreedInput,
     ),
@@ -190,19 +176,13 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     ),
     (
         "compare_months",
-        (
-            "Compare outflows across 2-12 months: total per month, category breakdown, "
-            "sequential deltas (absolute and percentage)."
-        ),
+        ("Compare outflows for 2-12 months: totals, categories, sequential deltas."),
         _compare_months,
         CompareMonthsInput,
     ),
     (
         "get_pattern_insights",
-        (
-            "Detect spending patterns vs the prior 3 months: category overage, "
-            "end-of-month concentration, sustained increase."
-        ),
+        ("Detect patterns vs prior 3 months: category overage, month-end concentration, trend."),
         _get_pattern_insights,
         GetPatternInsightsInput,
     ),

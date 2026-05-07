@@ -33,6 +33,30 @@ class CashflowProjection:
 
 
 @dataclass(frozen=True)
+class MonthlyAffordability:
+    reference_month: str
+    observed_inflows: Decimal
+    expected_income: Decimal
+    fixed_outflows_total: Decimal
+    fixed_outflows_paid: Decimal
+    fixed_outflows_open: Decimal
+    card_outflows: Decimal
+    new_purchase_installment: Decimal
+    free_cashflow_before_purchase: Decimal
+    free_cashflow_after_purchase: Decimal
+    projected_balance_before_purchase: Decimal
+    projected_balance_after_purchase: Decimal
+
+
+@dataclass(frozen=True)
+class AffordabilityProjection:
+    months: tuple[MonthlyAffordability, ...]
+    first_affordable_month: str | None
+    income_source: str
+    income_months_considered: int
+
+
+@dataclass(frozen=True)
 class EmergencyReserve:
     current_value: Decimal
     target_months: int
@@ -106,6 +130,7 @@ class DataQuality:
     months_of_history: int
     has_emergency_reserve_data: bool
     has_market_rates: bool
+    has_spending_patterns_data: bool = False
 
 
 @dataclass(frozen=True)
@@ -114,15 +139,32 @@ class UserSuppliedContext:
 
 
 @dataclass(frozen=True)
+class IncomeContext:
+    monthly_income: Decimal
+    source: str
+    effective_date: date | None
+    days_since: int | None
+
+
+@dataclass(frozen=True)
 class Snapshot:
     decision_request: DecisionRequest
     cashflow_projection: CashflowProjection
+    affordability_projection: AffordabilityProjection
     emergency_reserve: EmergencyReserve
     spending_patterns: SpendingPatterns
     credit_card_commitments: CreditCardCommitments
     market_assumptions: MarketAssumptions
     data_quality: DataQuality
     user_supplied_context: UserSuppliedContext
+    income: IncomeContext = field(
+        default_factory=lambda: IncomeContext(
+            monthly_income=Decimal("0"),
+            source="missing",
+            effective_date=None,
+            days_since=None,
+        )
+    )
 
     def with_user_context(self, question: str, answer: str) -> Snapshot:
         new_ctx = UserSuppliedContext(

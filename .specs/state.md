@@ -4,7 +4,7 @@
 >
 > **Status:** `pendente` | `tdd_phase1` | `tdd_rejected` | `em_desenvolvimento` | `concluida`
 >
-> **Convenção:** features são numeradas sequencialmente (00-74). Dependências apontam outras features pelo número (não obriga ordem numérica de execução — `/build-feature` escolhe a próxima `pendente` com dependências `concluida`). Bloco refere a [`tasks.md`](./tasks.md). Use cases referem a seções de [`use_cases.md`](./use_cases.md).
+> **Convenção:** features são numeradas sequencialmente (00-75). Dependências apontam outras features pelo número (não obriga ordem numérica de execução — `/build-feature` escolhe a próxima `pendente` com dependências `concluida`). Bloco refere a [`tasks.md`](./tasks.md). Use cases referem a seções de [`use_cases.md`](./use_cases.md).
 
 ---
 
@@ -150,6 +150,14 @@
 | 72  | debate_test_matrix     | concluida | 70, 65  | §6        | Matriz M1-M9 documentada em `tests/integration/debate/_matrix_coverage.md`; M7 (budget × debate) era único gap; demais delegam pra testes existentes via `test_matrix.py` |
 | 73  | judge_unit_tests       | concluida | 70, 63  | §6        | 25 testes pré-existentes cobrem 5 eixos do PRD §6.3; auditoria documentada em `tests/unit/debate/_judge_coverage.md`                                                                              |
 | 74  | ci_pipeline            | concluida | 70      | §10, §11  | `.github/workflows/ci.yml` — checkout → setup-python 3.12 → apt poppler → pip install -e .[dev] → ruff check → ruff format --check → pytest -q --maxfail=1                                       |
+
+---
+
+## Bloco 2.0 — Pós-MVP / Refactors estruturais
+
+| #   | Feature             | Status   | Depende | Use cases | Notes                                                                                                                                                                       |
+| --- | ------------------- | -------- | ------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 75  | package_restructure | pendente | 74      | —         | Reorganiza `polaris/` em `entrypoints/` (bot, cli, scheduler) + `infra/` (audio, config, db, i18n, llm, observability) + slices flat. `tools/` e `schemas/` permanecem flat. `git mv` + sed em imports; zero mudança de comportamento; suíte passa idêntica. |
 
 ---
 

@@ -21,10 +21,6 @@ from polaris.tools._schemas.expenses import (
     UpdateExpenseValueInput,
 )
 
-# ---------------------------------------------------------------------------
-# ListExpensesInput
-# ---------------------------------------------------------------------------
-
 
 class TestListExpensesInput:
     def test_defaults_are_valid(self):
@@ -65,9 +61,6 @@ class TestListExpensesInput:
         assert obj.category == "food"
 
 
-# ---------------------------------------------------------------------------
-# MarkExpensePaidInput
-# ---------------------------------------------------------------------------
 
 
 class TestMarkExpensePaidInput:
@@ -100,9 +93,6 @@ class TestMarkExpensePaidInput:
             MarkExpensePaidInput(entry_id="x", unexpected=True)
 
 
-# ---------------------------------------------------------------------------
-# UpdateExpenseValueInput
-# ---------------------------------------------------------------------------
 
 
 class TestUpdateExpenseValueInput:
@@ -124,9 +114,6 @@ class TestUpdateExpenseValueInput:
         assert obj.new_value == Decimal("50.00")
 
 
-# ---------------------------------------------------------------------------
-# GetSpendByCategoryInput
-# ---------------------------------------------------------------------------
 
 
 class TestGetSpendByCategoryInput:
@@ -182,9 +169,6 @@ class TestGetSpendByCategoryInput:
             GetSpendByCategoryInput(bogus=True)
 
 
-# ---------------------------------------------------------------------------
-# AddExpenseTemplateInput
-# ---------------------------------------------------------------------------
 
 
 class TestAddExpenseTemplateInput:
@@ -258,9 +242,6 @@ class TestAddExpenseTemplateInput:
             )
 
 
-# ---------------------------------------------------------------------------
-# CorrectTransactionCategoryInput
-# ---------------------------------------------------------------------------
 
 
 class TestCorrectTransactionCategoryInput:

@@ -107,7 +107,7 @@ def test_round_2_includes_r1_and_conservative_r2(llm_factory):
         _r1(AgentName.investments, key_arguments=("r1 inv arg",)),
     )
     cons_r2 = _r2(AgentName.conservative, key_arguments=("cons r2 raises arrears risk",))
-    visibility = AgentVisibility(round=2, r1_messages=r1, r2_partial_in_round=(cons_r2,))
+    visibility = AgentVisibility(round=2, r1_messages=r1, partial_in_round=(cons_r2,))
     pyd = _valid_pyd(
         round=2,
         responds_to=[{"agent": "conservative", "argument_idx": 0, "type": "refute"}],

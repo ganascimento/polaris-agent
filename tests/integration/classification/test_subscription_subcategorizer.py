@@ -85,9 +85,6 @@ def _seed_purchase(
     return pid
 
 
-# ---------------------------------------------------------------------------
-# SubscriptionSubcategorizer
-# ---------------------------------------------------------------------------
 
 
 def test_classify_subscription_streaming(integration_db_session):
@@ -183,9 +180,6 @@ def test_classify_subscription_uses_canonical_function_role(integration_db_sessi
     assert args[0] == "subscription_subcategorizer"
 
 
-# ---------------------------------------------------------------------------
-# apply_subscription_subcategory_to_template
-# ---------------------------------------------------------------------------
 
 
 def test_apply_to_template_writes_subcategory(integration_db_session):
@@ -272,9 +266,6 @@ def test_apply_to_template_does_not_write_when_not_subscription(integration_db_s
     assert row.subscription_subcategory is None
 
 
-# ---------------------------------------------------------------------------
-# apply_subscription_subcategory_to_purchase
-# ---------------------------------------------------------------------------
 
 
 def test_apply_to_purchase_writes_subcategory(integration_db_session):
@@ -308,9 +299,6 @@ def test_apply_to_purchase_handles_missing(integration_db_session):
     struct_mock.assert_not_called()
 
 
-# ---------------------------------------------------------------------------
-# Repository methods
-# ---------------------------------------------------------------------------
 
 
 def test_template_repo_set_subscription_subcategory_writes(integration_db_session):

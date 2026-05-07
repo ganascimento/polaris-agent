@@ -18,35 +18,24 @@ from sqlalchemy.orm import Session
 from polaris.llm import structured_output, with_today
 from polaris.llm.factory import get_llm
 
-_SYSTEM_PROMPT = """You are a parser for a Brazilian credit-card invoice (PDF text).
+_SYSTEM_PROMPT = """Parse Brazilian credit-card invoice PDF text.
 
-Extract one header object and one list of purchase lines.
+Return header plus purchase lines. Header:
+- last_four_digits: 4 digits or null
+- reference_month: YYYY-MM
+- closing_date, due_date: YYYY-MM-DD or null
+- total_value: positive invoice total or null
 
-Header fields:
-- last_four_digits: 4-digit string (or null if absent)
-- reference_month: "YYYY-MM"
-- closing_date: "YYYY-MM-DD" (or null)
-- due_date: "YYYY-MM-DD" (or null)
-- total_value: positive decimal (total invoice amount; or null if not visible)
+Line:
+- description: short name; remove installment markers/junk
+- value: positive decimal for this installment only
+- installment_current/installments_total: integers; at-sight = 1/1
+- last_installment_month: YYYY-MM of final installment
+- raw_description: exact source line
 
-Per purchase line:
-- description: short normalized name (drop installment markers and trailing junk)
-- value: positive decimal — value of THIS installment only
-- installment_current: integer — which installment (1 if at sight)
-- installments_total: integer — total installments (1 if at sight)
-- last_installment_month: "YYYY-MM" — month of the LAST installment
-- raw_description: original unmodified text from the PDF line
-
-Skip:
-- Subtotal / total / fees / interest lines
-- Payment / refund / credit entries
-- Headers and column titles
-
-Installment markers in pt-BR: "3/12", "_PARC 03/12", "(3 de 12)", "PARC 03/12".
-At-sight purchases: installment_current=1, installments_total=1, and
-last_installment_month equals reference_month.
-
-Return empty `lines` array if no purchases found.
+Skip totals/subtotals, fees/interest, payments/refunds/credits, headers.
+Installment markers include 3/12, _PARC 03/12, (3 de 12), PARC 03/12.
+At-sight: last_installment_month = reference_month. If no purchases, lines=[].
 """
 
 _MAX_PDF_TEXT = 30000

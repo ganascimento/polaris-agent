@@ -74,8 +74,6 @@ from polaris.ingestion.parsers.statement import (
     parse_statement,
 )
 
-# ── helpers ──────────────────────────────────────────────────────────────
-
 
 def _format_value(value: Decimal) -> str:
     return f"{abs(value):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
@@ -151,7 +149,6 @@ def _summarise_invoice_pending(pending) -> str | None:
     return None
 
 
-# ── confirm + cancel ─────────────────────────────────────────────────────
 
 
 def confirm_classification(
@@ -420,7 +417,6 @@ def _confirm_statement(
     return header, candidates
 
 
-# ── resolve flows ────────────────────────────────────────────────────────
 
 
 def resolve_choice(
@@ -726,7 +722,6 @@ def _resolve_statement_match(
     raise ValueError(f"unexpected kind for statement_ambiguous: {kind}")
 
 
-# ── PTB entry points ─────────────────────────────────────────────────────
 
 
 async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

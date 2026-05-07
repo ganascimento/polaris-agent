@@ -2,17 +2,26 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from typing import Any
 
+from langchain_core.callbacks import BaseCallbackHandler
 from sqlalchemy.orm import Session
 
 from polaris.db.engine import get_session
 from polaris.db.enums import LLMProvider
 from polaris.llm.service import LLMConfigService
 
+# Callbacks and metadata MUST be passed to the chat-model constructor (not via
+# `.with_config(...)`). LangChain's `bind_tools` produces a fresh RunnableBinding
+# that drops both `with_config`-attached callbacks and metadata, so the
+# orchestrator's `get_llm(...).bind_tools(...)` would otherwise lose the budget
+# gate and usage recording entirely. Constructor-level wiring survives.
+
 
 def _build_openai(
     model: str,
     api_key: str,
     role: str,
+    callbacks: list[BaseCallbackHandler],
+    metadata: dict[str, Any],
 ) -> Any:
     from langchain_openai import ChatOpenAI
 
@@ -20,7 +29,8 @@ def _build_openai(
         model=model,
         api_key=api_key,
         tags=[role],
-        metadata={"function_role": role},
+        metadata=metadata,
+        callbacks=callbacks,
     )
 
 
@@ -28,6 +38,8 @@ def _build_anthropic(
     model: str,
     api_key: str,
     role: str,
+    callbacks: list[BaseCallbackHandler],
+    metadata: dict[str, Any],
 ) -> Any:
     from langchain_anthropic import ChatAnthropic
 
@@ -35,7 +47,8 @@ def _build_anthropic(
         model=model,
         api_key=api_key,
         tags=[role],
-        metadata={"function_role": role},
+        metadata=metadata,
+        callbacks=callbacks,
     )
 
 
@@ -43,6 +56,8 @@ def _build_gemini(
     model: str,
     api_key: str,
     role: str,
+    callbacks: list[BaseCallbackHandler],
+    metadata: dict[str, Any],
 ) -> Any:
     from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -50,13 +65,14 @@ def _build_gemini(
         model=model,
         google_api_key=api_key,
         tags=[role],
-        metadata={"function_role": role},
+        metadata=metadata,
+        callbacks=callbacks,
     )
 
 
 _PROVIDER_FACTORIES: dict[
     LLMProvider,
-    Callable[[str, str, str], Any],
+    Callable[[str, str, str, list[BaseCallbackHandler], dict[str, Any]], Any],
 ] = {
     LLMProvider.openai: _build_openai,
     LLMProvider.anthropic: _build_anthropic,
@@ -84,13 +100,13 @@ def get_llm(role: str, *, session: Session | None = None) -> Any:
     from polaris.llm.budget import BudgetGateCallbackHandler  # lazy: avoid cycle
     from polaris.llm.usage_callback import UsageCallbackHandler  # lazy: avoid cycle
 
-    chat = build(config.model, config.api_key, role)
-    return chat.with_config(
-        callbacks=[BudgetGateCallbackHandler(), UsageCallbackHandler()],
-        tags=[role],
-        metadata={
-            "function_role": role,
-            "provider": config.provider.value,
-            "model": config.model,
-        },
-    )
+    callbacks: list[BaseCallbackHandler] = [
+        BudgetGateCallbackHandler(),
+        UsageCallbackHandler(),
+    ]
+    metadata = {
+        "function_role": role,
+        "provider": config.provider.value,
+        "model": config.model,
+    }
+    return build(config.model, config.api_key, role, callbacks, metadata)

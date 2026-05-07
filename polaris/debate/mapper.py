@@ -23,6 +23,7 @@ from polaris.debate.domain.exceptions import (
     SnapshotDeserializationError,
 )
 from polaris.debate.domain.snapshot import (
+    AffordabilityProjection,
     CardCommitment,
     CashflowProjection,
     CategoryAverage,
@@ -31,8 +32,10 @@ from polaris.debate.domain.snapshot import (
     DataQualityCaveat,
     DecisionRequest,
     EmergencyReserve,
+    IncomeContext,
     MarketAssumption,
     MarketAssumptions,
+    MonthlyAffordability,
     MonthlyCashflow,
     Snapshot,
     SpendingAnomaly,
@@ -117,6 +120,106 @@ def _cp_from(d: dict[str, Any]) -> CashflowProjection:
     return CashflowProjection(
         current_balance=Decimal(_require(d, "current_balance")),
         months=tuple(_mc_from(m) for m in _require(d, "months")),
+    )
+
+
+def _monthly_purchase_impact(dr: DecisionRequest) -> Decimal:
+    if dr.installment_value is not None:
+        return dr.installment_value
+    if dr.installments > 1:
+        return dr.total_value / Decimal(dr.installments)
+    return dr.total_value
+
+
+def _maff_to(ma: MonthlyAffordability) -> dict[str, Any]:
+    return {
+        "reference_month": ma.reference_month,
+        "observed_inflows": str(ma.observed_inflows),
+        "expected_income": str(ma.expected_income),
+        "fixed_outflows_total": str(ma.fixed_outflows_total),
+        "fixed_outflows_paid": str(ma.fixed_outflows_paid),
+        "fixed_outflows_open": str(ma.fixed_outflows_open),
+        "card_outflows": str(ma.card_outflows),
+        "new_purchase_installment": str(ma.new_purchase_installment),
+        "free_cashflow_before_purchase": str(ma.free_cashflow_before_purchase),
+        "free_cashflow_after_purchase": str(ma.free_cashflow_after_purchase),
+        "projected_balance_before_purchase": str(ma.projected_balance_before_purchase),
+        "projected_balance_after_purchase": str(ma.projected_balance_after_purchase),
+    }
+
+
+def _maff_from(d: dict[str, Any]) -> MonthlyAffordability:
+    return MonthlyAffordability(
+        reference_month=_require(d, "reference_month"),
+        observed_inflows=Decimal(_require(d, "observed_inflows")),
+        expected_income=Decimal(_require(d, "expected_income")),
+        fixed_outflows_total=Decimal(_require(d, "fixed_outflows_total")),
+        fixed_outflows_paid=Decimal(_require(d, "fixed_outflows_paid")),
+        fixed_outflows_open=Decimal(_require(d, "fixed_outflows_open")),
+        card_outflows=Decimal(_require(d, "card_outflows")),
+        new_purchase_installment=Decimal(_require(d, "new_purchase_installment")),
+        free_cashflow_before_purchase=Decimal(_require(d, "free_cashflow_before_purchase")),
+        free_cashflow_after_purchase=Decimal(_require(d, "free_cashflow_after_purchase")),
+        projected_balance_before_purchase=Decimal(_require(d, "projected_balance_before_purchase")),
+        projected_balance_after_purchase=Decimal(_require(d, "projected_balance_after_purchase")),
+    )
+
+
+def _ap_to(ap: AffordabilityProjection) -> dict[str, Any]:
+    return {
+        "months": [_maff_to(m) for m in ap.months],
+        "first_affordable_month": ap.first_affordable_month,
+        "income_source": ap.income_source,
+        "income_months_considered": ap.income_months_considered,
+    }
+
+
+def _ap_from(d: dict[str, Any]) -> AffordabilityProjection:
+    return AffordabilityProjection(
+        months=tuple(_maff_from(m) for m in _require(d, "months")),
+        first_affordable_month=_require(d, "first_affordable_month"),
+        income_source=_require(d, "income_source"),
+        income_months_considered=_require(d, "income_months_considered"),
+    )
+
+
+def _ap_from_legacy_cashflow(
+    cp: CashflowProjection, dr: DecisionRequest
+) -> AffordabilityProjection:
+    monthly_impact = _monthly_purchase_impact(dr)
+    months = tuple(
+        MonthlyAffordability(
+            reference_month=m.reference_month,
+            observed_inflows=m.inflows,
+            expected_income=m.inflows,
+            fixed_outflows_total=m.fixed_outflows,
+            fixed_outflows_paid=Decimal("0"),
+            fixed_outflows_open=m.fixed_outflows,
+            card_outflows=m.card_outflows,
+            new_purchase_installment=monthly_impact,
+            free_cashflow_before_purchase=m.inflows - m.fixed_outflows - m.card_outflows,
+            free_cashflow_after_purchase=m.inflows
+            - m.fixed_outflows
+            - m.card_outflows
+            - monthly_impact,
+            projected_balance_before_purchase=m.projected_balance_end,
+            projected_balance_after_purchase=m.projected_balance_end - monthly_impact,
+        )
+        for m in cp.months
+    )
+    first_affordable = next(
+        (
+            m.reference_month
+            for m in months
+            if m.free_cashflow_after_purchase >= Decimal("0")
+        ),
+        None,
+    )
+    return AffordabilityProjection(
+        months=months,
+        first_affordable_month=first_affordable,
+        income_source="legacy_cashflow",
+        income_months_considered=0,
     )
 
 
@@ -272,15 +375,18 @@ def _dq_to(dq: DataQuality) -> dict[str, Any]:
         "months_of_history": dq.months_of_history,
         "has_emergency_reserve_data": dq.has_emergency_reserve_data,
         "has_market_rates": dq.has_market_rates,
+        "has_spending_patterns_data": dq.has_spending_patterns_data,
     }
 
 
 def _dq_from(d: dict[str, Any]) -> DataQuality:
+    # has_spending_patterns_data added later — default False for legacy payloads.
     return DataQuality(
         caveats=tuple(_dqc_from(c) for c in _require(d, "caveats")),
         months_of_history=_require(d, "months_of_history"),
         has_emergency_reserve_data=_require(d, "has_emergency_reserve_data"),
         has_market_rates=_require(d, "has_market_rates"),
+        has_spending_patterns_data=d.get("has_spending_patterns_data", False),
     )
 
 
@@ -293,18 +399,58 @@ def _usc_from(d: dict[str, Any]) -> UserSuppliedContext:
     return UserSuppliedContext(entries=tuple(tuple(e) for e in raw))  # type: ignore[arg-type]
 
 
+def _income_to(income: IncomeContext) -> dict[str, Any]:
+    return {
+        "monthly_income": str(income.monthly_income),
+        "source": income.source,
+        "effective_date": (
+            income.effective_date.isoformat() if income.effective_date is not None else None
+        ),
+        "days_since": income.days_since,
+    }
+
+
+def _income_from(d: dict[str, Any] | None) -> IncomeContext:
+    if d is None:
+        return IncomeContext(
+            monthly_income=Decimal("0"),
+            source="missing",
+            effective_date=None,
+            days_since=None,
+        )
+    eff = d.get("effective_date")
+    return IncomeContext(
+        monthly_income=Decimal(_require(d, "monthly_income")),
+        source=_require(d, "source"),
+        effective_date=date.fromisoformat(eff) if eff is not None else None,
+        days_since=d.get("days_since"),
+    )
+
+
+def _spending_patterns_is_empty(sp: SpendingPatterns) -> bool:
+    return (
+        not sp.categories
+        and not sp.recent_anomalies
+        and sp.personal_30d == Decimal("0")
+        and sp.personal_90d == Decimal("0")
+        and sp.subscriptions_total_monthly == Decimal("0")
+    )
+
+
 class SnapshotMapper:
     @staticmethod
     def to_json(snapshot: Snapshot) -> dict[str, Any]:
         return {
             "decision_request": _dr_to(snapshot.decision_request),
             "cashflow_projection": _cp_to(snapshot.cashflow_projection),
+            "affordability_projection": _ap_to(snapshot.affordability_projection),
             "emergency_reserve": _er_to(snapshot.emergency_reserve),
             "spending_patterns": _sp_to(snapshot.spending_patterns),
             "credit_card_commitments": _ccc_to(snapshot.credit_card_commitments),
             "market_assumptions": _mas_to(snapshot.market_assumptions),
             "data_quality": _dq_to(snapshot.data_quality),
             "user_supplied_context": _usc_to(snapshot.user_supplied_context),
+            "income": _income_to(snapshot.income),
         }
 
     @staticmethod
@@ -312,16 +458,62 @@ class SnapshotMapper:
         for key in _SNAPSHOT_REQUIRED_KEYS:
             if key not in payload:
                 raise SnapshotDeserializationError(f"missing field: {key}")
+        decision_request = _dr_from(payload["decision_request"])
+        cashflow_projection = _cp_from(payload["cashflow_projection"])
+        affordability_projection = (
+            _ap_from(payload["affordability_projection"])
+            if "affordability_projection" in payload
+            else _ap_from_legacy_cashflow(cashflow_projection, decision_request)
+        )
         return Snapshot(
-            decision_request=_dr_from(payload["decision_request"]),
-            cashflow_projection=_cp_from(payload["cashflow_projection"]),
+            decision_request=decision_request,
+            cashflow_projection=cashflow_projection,
+            affordability_projection=affordability_projection,
             emergency_reserve=_er_from(payload["emergency_reserve"]),
             spending_patterns=_sp_from(payload["spending_patterns"]),
             credit_card_commitments=_ccc_from(payload["credit_card_commitments"]),
             market_assumptions=_mas_from(payload["market_assumptions"]),
             data_quality=_dq_from(payload["data_quality"]),
             user_supplied_context=_usc_from(payload["user_supplied_context"]),
+            income=_income_from(payload.get("income")),
         )
+
+    @staticmethod
+    def to_prompt_dict(snapshot: Snapshot, *, agent_name: str | None = None) -> dict[str, Any]:
+        """Lean payload for LLM agents.
+
+        Differences vs to_json (persistence):
+        - cashflow_projection: only current_balance (drops 12-month array)
+        - affordability_projection.months: trimmed to first 3
+        - income: top-level block (was buried in affordability_projection.income_source)
+        - spending_patterns: omitted when fully empty
+        - market_assumptions: only sent to InvestmentsAgent (others don't use it)
+        - user_supplied_context: omitted when no entries
+        """
+        ap = snapshot.affordability_projection
+        payload: dict[str, Any] = {
+            "decision_request": _dr_to(snapshot.decision_request),
+            "income": _income_to(snapshot.income),
+            "cashflow_projection": {
+                "current_balance": str(snapshot.cashflow_projection.current_balance),
+            },
+            "affordability_projection": {
+                "months": [_maff_to(m) for m in ap.months[:3]],
+                "first_affordable_month": ap.first_affordable_month,
+                "income_source": ap.income_source,
+                "income_months_considered": ap.income_months_considered,
+            },
+            "emergency_reserve": _er_to(snapshot.emergency_reserve),
+            "credit_card_commitments": _ccc_to(snapshot.credit_card_commitments),
+            "data_quality": _dq_to(snapshot.data_quality),
+        }
+        if not _spending_patterns_is_empty(snapshot.spending_patterns):
+            payload["spending_patterns"] = _sp_to(snapshot.spending_patterns)
+        if agent_name == "investments" and snapshot.market_assumptions.rates:
+            payload["market_assumptions"] = _mas_to(snapshot.market_assumptions)
+        if snapshot.user_supplied_context.entries:
+            payload["user_supplied_context"] = _usc_to(snapshot.user_supplied_context)
+        return payload
 
 
 class AgentMessageMapper:

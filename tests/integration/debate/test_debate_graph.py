@@ -130,7 +130,6 @@ def _create_debate(factory: sessionmaker) -> str:
         return debate.id
 
 
-# ---- Happy path ----
 
 
 def test_graph_happy_path_no_pause(graph_db):

@@ -74,7 +74,6 @@ def _patch_spreadsheet_parser(monkeypatch, rows) -> None:
     monkeypatch.setattr("polaris.bot.handlers.callback_handler.parse_spreadsheet", fake_parse)
 
 
-# ── classify_and_save_state ──────────────────────────────────────────────
 
 
 def test_classify_saves_awaiting_state(tmp_path: Path, monkeypatch):
@@ -139,7 +138,6 @@ def test_classify_unknown_file_returns_friendly_message(tmp_path, monkeypatch):
     assert "identificar" in reply.lower()
 
 
-# ── confirm_classification (spreadsheet) ─────────────────────────────────
 
 
 def test_confirm_spreadsheet_persists_and_resets(tmp_path, monkeypatch):
@@ -345,7 +343,6 @@ async def test_handle_callback_uses_updated_payload_for_resolution_keyboard(monk
     assert "➕ Cadastrar novo cartão" in labels
 
 
-# ── resolve_choice (delta_ambiguous → pick_match) ────────────────────────
 
 
 def test_resolve_delta_ambiguous_pick_match_updates_template(tmp_path, monkeypatch):
@@ -449,7 +446,6 @@ def test_resolve_delta_ambiguous_create_new_inserts_template(tmp_path):
         assert row.default_value == Decimal("180")
 
 
-# ── statement resolve (pick_match) ───────────────────────────────────────
 
 
 def test_resolve_statement_pick_match_assigns_entry(tmp_path):

@@ -9,10 +9,6 @@ from polaris.classification._llm_classifier import (
 )
 from polaris.classification.taxonomy import TransactionCategory
 
-# ---------------------------------------------------------------------------
-# _LLMClassifierOutput Pydantic schema
-# ---------------------------------------------------------------------------
-
 
 def test_llm_classifier_output_validates_taxonomy():
     output = _LLMClassifierOutput.model_validate({"category": "housing", "confidence": "high"})
@@ -47,9 +43,6 @@ def test_llm_classifier_output_rejects_missing_confidence():
         _LLMClassifierOutput.model_validate({"category": "housing"})
 
 
-# ---------------------------------------------------------------------------
-# FewShotExample
-# ---------------------------------------------------------------------------
 
 
 def test_few_shot_example_is_frozen():
@@ -69,9 +62,6 @@ def test_few_shot_example_rejects_invalid_category():
         FewShotExample(description="x", category="bogus")  # type: ignore[arg-type]
 
 
-# ---------------------------------------------------------------------------
-# Prompts
-# ---------------------------------------------------------------------------
 
 
 def test_build_system_prompt_includes_all_11_categories():

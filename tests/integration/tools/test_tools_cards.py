@@ -126,9 +126,6 @@ def _add_purchase_row(
     return pid
 
 
-# ---------------------------------------------------------------------------
-# list_cards
-# ---------------------------------------------------------------------------
 
 
 def test_list_cards_excludes_inactive_by_default(populate_db) -> None:
@@ -156,9 +153,6 @@ def test_list_cards_include_inactive(populate_db) -> None:
     assert nicknames == {"Active", "Inactive"}
 
 
-# ---------------------------------------------------------------------------
-# add_card
-# ---------------------------------------------------------------------------
 
 
 def test_add_card_creates(populate_db) -> None:
@@ -196,9 +190,6 @@ def test_add_card_duplicate_last_four(populate_db) -> None:
     assert d["error"]["code"] == ResultCode.invalid_args.value
 
 
-# ---------------------------------------------------------------------------
-# disable_card
-# ---------------------------------------------------------------------------
 
 
 def test_disable_card_requires_confirm(populate_db) -> None:
@@ -257,9 +248,6 @@ def test_disable_card_does_not_cascade(populate_db) -> None:
     assert len(invoices.to_dict()["data"]["invoices"]) == 1
 
 
-# ---------------------------------------------------------------------------
-# list_invoices
-# ---------------------------------------------------------------------------
 
 
 def test_list_invoices_no_filter(populate_db) -> None:
@@ -306,9 +294,6 @@ def test_list_invoices_filter_by_status(populate_db) -> None:
     assert invoices[0]["reference_month"] == "2026-04"
 
 
-# ---------------------------------------------------------------------------
-# list_purchases_active
-# ---------------------------------------------------------------------------
 
 
 def test_list_purchases_active_filters_terminated(populate_db) -> None:
@@ -351,9 +336,6 @@ def test_list_purchases_active_remaining_calculation(populate_db) -> None:
     assert p["installments_paid"] + p["installments_remaining"] == p["installments_total"]
 
 
-# ---------------------------------------------------------------------------
-# get_purchase_history
-# ---------------------------------------------------------------------------
 
 
 def test_get_purchase_history_by_id(populate_db) -> None:
@@ -399,9 +381,6 @@ def test_get_purchase_history_not_found(populate_db) -> None:
     assert d["error"]["code"] == ResultCode.not_found.value
 
 
-# ---------------------------------------------------------------------------
-# get_invoice_total
-# ---------------------------------------------------------------------------
 
 
 def test_get_invoice_total_single_card_no_id(populate_db) -> None:

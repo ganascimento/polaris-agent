@@ -23,7 +23,7 @@ class AgentVisibility:
     round: Literal[1, 2, 3]
     r1_messages: tuple[AgentMessage, ...] = ()
     r2_messages: tuple[AgentMessage, ...] = ()
-    r2_partial_in_round: tuple[AgentMessage, ...] = ()
+    partial_in_round: tuple[AgentMessage, ...] = ()
 
     def __post_init__(self) -> None:
         if self.round == 2 and not self.r1_messages:
@@ -87,7 +87,10 @@ class BaseAgent(ABC):
         return apply_data_quality_guard(domain_msg, snapshot.data_quality)
 
     def _format_user_prompt(self, snapshot: Snapshot, visibility: AgentVisibility) -> str:
-        snapshot_json = json.dumps(SnapshotMapper.to_json(snapshot), indent=2)
+        snapshot_json = json.dumps(
+            SnapshotMapper.to_prompt_dict(snapshot, agent_name=self.agent_name.value),
+            separators=(",", ":"),
+        )
         visibility_block = self._format_visibility(visibility)
         instructions = (
             f"Respond using the AgentMessage schema. "
@@ -109,20 +112,31 @@ class BaseAgent(ABC):
         parts: list[str] = []
         if visibility.r1_messages:
             parts.append("## Round 1 messages")
-            parts.append(json.dumps([_msg_to_dump(m) for m in visibility.r1_messages], indent=2))
+            parts.append(
+                json.dumps([_msg_to_dump(m) for m in visibility.r1_messages], separators=(",", ":"))
+            )
         if visibility.round == 2:
             parts.append("## Round 2 messages so far")
             parts.append(
-                json.dumps([_msg_to_dump(m) for m in visibility.r2_partial_in_round], indent=2)
+                json.dumps(
+                    [_msg_to_dump(m) for m in visibility.partial_in_round],
+                    separators=(",", ":"),
+                )
             )
         else:  # round == 3
             if visibility.r2_messages:
                 parts.append("## Round 2 messages")
                 parts.append(
-                    json.dumps([_msg_to_dump(m) for m in visibility.r2_messages], indent=2)
+                    json.dumps(
+                        [_msg_to_dump(m) for m in visibility.r2_messages],
+                        separators=(",", ":"),
+                    )
                 )
             parts.append("## Round 3 messages so far")
             parts.append(
-                json.dumps([_msg_to_dump(m) for m in visibility.r2_partial_in_round], indent=2)
+                json.dumps(
+                    [_msg_to_dump(m) for m in visibility.partial_in_round],
+                    separators=(",", ":"),
+                )
             )
         return "\n".join(parts)

@@ -45,6 +45,7 @@
   "bot.tool_failed": "Couldn't execute that action ({tool}). Reason: {message}.",
   "bot.tool_succeeded": "Done: {description}.",
   "bot.unknown_file": "I couldn't identify this file. I was expecting a spreadsheet of expenses, a card invoice, or a bank statement.",
+  "bot.download_timeout": "Telegram took too long to deliver your file. Could you try sending it again?",
   "category.debt_and_interest": "Debt & interest",
   "category.education": "Education",
   "category.food": "Food",

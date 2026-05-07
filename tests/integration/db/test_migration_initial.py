@@ -28,6 +28,7 @@ EXPECTED_TABLES = frozenset(
         "long_term_commitment",
         "market_rate",
         "transaction_category_cache",
+        "user_income_history",
     }
 )
 

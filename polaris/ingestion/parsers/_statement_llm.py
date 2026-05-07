@@ -20,29 +20,18 @@ from sqlalchemy.orm import Session
 from polaris.llm import structured_output, with_today
 from polaris.llm.factory import get_llm
 
-_SYSTEM_PROMPT = """You are a parser for a Brazilian bank account statement.
+_SYSTEM_PROMPT = """Parse a Brazilian bank account statement.
 
-Identify the bank (Nubank, Itaú, Bradesco, Santander, Caixa, Banco do Brasil,
-or null) and extract every transaction line.
-
-Per transaction:
-- occurred_at: ISO 8601 datetime "YYYY-MM-DDTHH:MM:SS". If the source provides
-  only a date, use 00:00:00 for the time.
-- value: positive decimal for inflows (PIX received, deposit, salary, transfer
-  in), negative decimal for outflows (boletos, debits, transfer out, fees,
-  IOF). NEVER zero.
+Identify bank (Nubank, Itau, Bradesco, Santander, Caixa, Banco do Brasil, or null)
+and extract every transaction:
+- occurred_at: YYYY-MM-DDTHH:MM:SS; date-only -> 00:00:00
+- value: positive inflow, negative outflow; never zero
 - description: short normalized name
-- raw_description: original unmodified text from the line
-- external_id: bank-provided unique ID (null if not present; Nubank often
-  provides, Itaú typically does not)
-- pending: true if the line is marked "pendente" / "aguardando" /
-  "em processamento"
+- raw_description: exact source line
+- external_id: bank unique id or null
+- pending: true for pendente/aguardando/em processamento
 
-Skip:
-- Balance lines, period totals, headers, page footers
-- Empty lines
-
-Return an empty `transactions` array when no transactions are found.
+Skip balances, totals, headers, footers, empty lines. If none, transactions=[].
 """
 
 _MAX_CONTENT = 40000

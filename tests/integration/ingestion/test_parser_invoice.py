@@ -59,9 +59,6 @@ def _llm_invoice_output(*, header: dict, lines: list[dict]) -> MagicMock:
     return out
 
 
-# -----------------------------------------------------------------------------
-# Happy path
-# -----------------------------------------------------------------------------
 
 
 def test_parse_invoice_minimal_via_llm(integration_db_session):
@@ -122,9 +119,6 @@ def test_parse_invoice_minimal_via_llm(integration_db_session):
     assert result.total_input_lines == 1
 
 
-# -----------------------------------------------------------------------------
-# last_four_digits — heuristic vs LLM precedence
-# -----------------------------------------------------------------------------
 
 
 def test_parse_invoice_last_four_digits_via_heuristic_only(integration_db_session):
@@ -222,9 +216,6 @@ def test_parse_invoice_last_four_digits_no_match(integration_db_session):
     assert result.header.last_four_digits is None
 
 
-# -----------------------------------------------------------------------------
-# Lines — local validation
-# -----------------------------------------------------------------------------
 
 
 def test_parse_invoice_at_sight_purchase_normalizes_to_1_of_1(integration_db_session):
@@ -548,9 +539,6 @@ def test_parse_invoice_empty_lines_returns_zero_lines(integration_db_session):
     assert result.header.reference_month == "2026-05"
 
 
-# -----------------------------------------------------------------------------
-# Failure modes
-# -----------------------------------------------------------------------------
 
 
 def test_parse_invoice_pdftotext_failure_raises():
@@ -614,9 +602,6 @@ def test_parse_invoice_llm_propagates_budget_exceeded(integration_db_session):
             )
 
 
-# -----------------------------------------------------------------------------
-# PDF text truncation
-# -----------------------------------------------------------------------------
 
 
 def test_parse_invoice_truncates_long_pdf_text(integration_db_session):
@@ -675,9 +660,6 @@ def test_parse_invoice_truncates_long_pdf_text(integration_db_session):
     assert "[truncated]" in truncated
 
 
-# -----------------------------------------------------------------------------
-# owns_session
-# -----------------------------------------------------------------------------
 
 
 def test_parse_invoice_session_owned_locally_when_not_passed(cli_db):
@@ -737,9 +719,6 @@ def test_parse_invoice_session_owned_locally_when_not_passed(cli_db):
     assert count >= 1
 
 
-# -----------------------------------------------------------------------------
-# Result shape sanity
-# -----------------------------------------------------------------------------
 
 
 def test_parsed_invoice_line_is_pydantic_v2():

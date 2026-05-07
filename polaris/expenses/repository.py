@@ -1,3 +1,4 @@
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -17,6 +18,13 @@ from polaris.expenses.mapper import (
     FixedExpenseEntryMapper,
     FixedExpenseTemplateMapper,
 )
+
+
+def _fold(s: str) -> str:
+    """Lowercase + strip diacritics for accent-insensitive matching.
+    SQLite has no native unaccent; we fetch a wider set and filter in Python."""
+    nfd = unicodedata.normalize("NFD", s)
+    return "".join(c for c in nfd if not unicodedata.combining(c)).lower()
 
 
 class FixedExpenseTemplateRepository:
@@ -72,6 +80,19 @@ class FixedExpenseTemplateRepository:
             )
         )
         return FixedExpenseTemplateMapper.to_entity(row) if row else None
+
+    def find_active_by_description_like(self, description: str) -> list[FixedExpenseTemplate]:
+        needle = _fold(description)
+        rows = self._session.scalars(
+            select(FixedExpenseTemplateModel).where(
+                FixedExpenseTemplateModel.active.is_(True),
+            )
+        ).all()
+        return [
+            FixedExpenseTemplateMapper.to_entity(r)
+            for r in rows
+            if needle in _fold(r.description)
+        ]
 
     def update_fields(
         self,
@@ -350,6 +371,30 @@ class BankTransactionRepository:
             out[ref] = {category: Decimal(total) for category, total in rows if total is not None}
         return out
 
+    def aggregate_inflows_by_month(self, reference_months: list[str]) -> dict[str, Decimal]:
+        if not reference_months:
+            return {}
+        from datetime import datetime as _dt
+        from datetime import time as _time
+
+        from polaris.forecasts._helpers import first_day_of_month, last_day_of_month
+
+        out: dict[str, Decimal] = {}
+        for ref in reference_months:
+            df = first_day_of_month(ref)
+            dt = last_day_of_month(ref)
+            start = _dt.combine(df, _time.min)
+            end = _dt.combine(dt, _time.max)
+            total = self._session.scalar(
+                select(func.sum(BankTransactionModel.value)).where(
+                    BankTransactionModel.occurred_at >= start,
+                    BankTransactionModel.occurred_at <= end,
+                    BankTransactionModel.value > 0,
+                )
+            )
+            out[ref] = Decimal(total) if total is not None else Decimal("0")
+        return out
+
     def outflows_after_day_in_month(self, reference_month: str, *, day: int = 20) -> Decimal:
         from datetime import datetime as _dt
         from datetime import time as _time
@@ -454,17 +499,81 @@ class FixedExpenseEntryRepository:
     def find_open_by_description(
         self, description: str, reference_month: str
     ) -> list[FixedExpenseEntry]:
-        needle = f"%{description.lower()}%"
+        needle = _fold(description)
         rows = self._session.scalars(
             select(FixedExpenseEntryModel)
             .where(
                 FixedExpenseEntryModel.reference_month == reference_month,
                 FixedExpenseEntryModel.paid.is_(False),
-                func.lower(FixedExpenseEntryModel.description).like(needle),
             )
             .order_by(asc(FixedExpenseEntryModel.due_date), asc(FixedExpenseEntryModel.id))
         ).all()
-        return [FixedExpenseEntryMapper.to_entity(r) for r in rows]
+        return [
+            FixedExpenseEntryMapper.to_entity(r)
+            for r in rows
+            if needle in _fold(r.description)
+        ]
+
+    def find_in_month_by_description(
+        self, description: str, reference_month: str
+    ) -> list[FixedExpenseEntry]:
+        needle = _fold(description)
+        rows = self._session.scalars(
+            select(FixedExpenseEntryModel)
+            .where(
+                FixedExpenseEntryModel.reference_month == reference_month,
+            )
+            .order_by(asc(FixedExpenseEntryModel.due_date), asc(FixedExpenseEntryModel.id))
+        ).all()
+        return [
+            FixedExpenseEntryMapper.to_entity(r)
+            for r in rows
+            if needle in _fold(r.description)
+        ]
+
+    def find_in_range_by_description(
+        self, description: str, *, since_month: str, until_month: str
+    ) -> list[FixedExpenseEntry]:
+        needle = _fold(description)
+        rows = self._session.scalars(
+            select(FixedExpenseEntryModel)
+            .where(
+                FixedExpenseEntryModel.reference_month >= since_month,
+                FixedExpenseEntryModel.reference_month <= until_month,
+            )
+            .order_by(
+                asc(FixedExpenseEntryModel.reference_month),
+                asc(FixedExpenseEntryModel.due_date),
+                asc(FixedExpenseEntryModel.id),
+            )
+        ).all()
+        return [
+            FixedExpenseEntryMapper.to_entity(r)
+            for r in rows
+            if needle in _fold(r.description)
+        ]
+
+    def delete(self, entry_id: str) -> None:
+        row = self._session.get(FixedExpenseEntryModel, entry_id)
+        if row is None:
+            return
+        self._session.delete(row)
+        self._session.flush()
+
+    def delete_unpaid_by_template(self, template_id: str) -> int:
+        """Hard-delete every unpaid entry of the template, regardless of month.
+        Paid entries remain as historical truth. Returns rows removed."""
+        rows = self._session.scalars(
+            select(FixedExpenseEntryModel).where(
+                FixedExpenseEntryModel.template_id == template_id,
+                FixedExpenseEntryModel.paid.is_(False),
+            )
+        ).all()
+        for r in rows:
+            self._session.delete(r)
+        if rows:
+            self._session.flush()
+        return len(rows)
 
     def find_by_template_recent(
         self, template_id: str, *, months_back: int

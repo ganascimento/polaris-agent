@@ -22,9 +22,6 @@ def _seed_llm_config(integration_db_session):
     yield
 
 
-# ---------------------------------------------------------------------------
-# Happy path
-# ---------------------------------------------------------------------------
 
 
 def test_classify_happy_path(integration_db_session):
@@ -48,9 +45,6 @@ def test_classify_normalizes_description_in_result(integration_db_session):
     assert result.description_normalized == "uber trip"
 
 
-# ---------------------------------------------------------------------------
-# Few-shot wiring
-# ---------------------------------------------------------------------------
 
 
 def test_classify_few_shot_passed_to_prompt(integration_db_session):
@@ -90,9 +84,6 @@ def test_classify_empty_few_shot_omits_block(integration_db_session):
     assert "Examples" not in human
 
 
-# ---------------------------------------------------------------------------
-# Function role + LLM wiring
-# ---------------------------------------------------------------------------
 
 
 def test_classify_uses_canonical_function_role(integration_db_session):
@@ -120,9 +111,6 @@ def test_classify_uses_taxonomy_in_prompt(integration_db_session):
     assert "rent" in system.lower()
 
 
-# ---------------------------------------------------------------------------
-# Error handling — fallback / propagation
-# ---------------------------------------------------------------------------
 
 
 def test_classify_structured_output_error_falls_back_to_other(integration_db_session):

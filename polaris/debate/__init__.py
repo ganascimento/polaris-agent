@@ -37,6 +37,7 @@ from polaris.debate.domain.services.round_1 import Round1Failure, Round1Result, 
 from polaris.debate.domain.services.round_2 import Round2Failure, Round2Result, Round2Runner
 from polaris.debate.domain.services.round_3 import Round3Failure, Round3Result, Round3Runner
 from polaris.debate.domain.snapshot import (
+    AffordabilityProjection,
     CardCommitment,
     CashflowProjection,
     CategoryAverage,
@@ -47,6 +48,7 @@ from polaris.debate.domain.snapshot import (
     EmergencyReserve,
     MarketAssumption,
     MarketAssumptions,
+    MonthlyAffordability,
     MonthlyCashflow,
     Snapshot,
     SpendingAnomaly,
@@ -71,6 +73,7 @@ __all__ = [
     "AgentMessageMapper",
     "AgentName",
     "AgentVisibility",
+    "AffordabilityProjection",
     "AggregatedQuestion",
     "BaseAgent",
     "CardCommitment",
@@ -99,6 +102,7 @@ __all__ = [
     "MarketAssumptions",
     "MissingInfoAggregator",
     "MissingInfoOutcome",
+    "MonthlyAffordability",
     "MonthlyCashflow",
     "QualityOfLifeAgent",
     "Recommendation",

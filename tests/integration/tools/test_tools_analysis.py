@@ -12,8 +12,12 @@ from sqlalchemy.orm import Session
 from polaris.db.enums import DebateStatus
 from polaris.debate.repository import DebateSessionRepository
 from polaris.tools._schemas.analysis import (
+    DeleteIncomeRecordInput,
     EvaluatePurchaseInput,
+    GetFinancialProfileInput,
     GetRecentDecisionsInput,
+    ListIncomeHistoryInput,
+    SetMonthlyIncomeInput,
 )
 from polaris.tools.envelope import ResultCode
 from polaris.tools.registry import ToolContext
@@ -28,7 +32,6 @@ def _ctx(telegram_user_id: int = 42, locale: str = "pt-BR") -> ToolContext:
     )
 
 
-# ---- Schema migration ----
 
 
 def test_migration_adds_verdict_data_column(cli_db):
@@ -39,7 +42,6 @@ def test_migration_adds_verdict_data_column(cli_db):
     assert "verdict_data" in cols
 
 
-# ---- DebateSession round-trip ----
 
 
 def test_debate_session_round_trip_with_verdict_data(cli_db):
@@ -65,7 +67,6 @@ def test_debate_session_round_trip_with_verdict_data(cli_db):
         }
 
 
-# ---- list_recent_for_user ----
 
 
 def _create_debate(
@@ -118,7 +119,6 @@ def test_list_recent_for_user_orders_by_updated_at_desc(cli_db):
     assert rows[0].id == ids[-1]
 
 
-# ---- evaluate_purchase ----
 
 
 @pytest.fixture()
@@ -158,6 +158,118 @@ def test_evaluate_purchase_happy_path_completed(cli_db, mock_orchestrator):
     assert d["data"]["formatted_response"] == "Recomendo prosseguir."
     assert "debate_id" in d["data"]
     mock_orchestrator.run_decision_with_timeout.assert_called_once()
+
+
+def test_set_and_get_monthly_income(cli_db):
+    from polaris.tools.analysis import _build_get_financial_profile, _build_set_monthly_income
+
+    set_handler = _build_set_monthly_income(_ctx())
+    result = set_handler(
+        SetMonthlyIncomeInput(monthly_income=Decimal("30000.00"), income_source="salary")
+    )
+    d = result.to_dict()
+    assert d["ok"] is True
+    assert d["data"]["record"]["monthly_income"] == "30000.00"
+    assert d["data"]["record"]["income_source"] == "salary"
+    assert d["data"]["record"]["effective_date"]
+    assert d["data"]["record"]["recorded_at"]
+
+    get_handler = _build_get_financial_profile(_ctx())
+    got = get_handler(GetFinancialProfileInput()).to_dict()
+    assert got["ok"] is True
+    assert got["data"]["profile"]["monthly_income"] == "30000.00"
+
+
+def test_set_monthly_income_appends_history(cli_db):
+    from polaris.tools.analysis import (
+        _build_get_financial_profile,
+        _build_list_income_history,
+        _build_set_monthly_income,
+    )
+
+    set_handler = _build_set_monthly_income(_ctx())
+    set_handler(SetMonthlyIncomeInput(monthly_income=Decimal("10000.00")))
+    set_handler(SetMonthlyIncomeInput(monthly_income=Decimal("12000.00")))
+
+    list_handler = _build_list_income_history(_ctx())
+    listed = list_handler(ListIncomeHistoryInput()).to_dict()
+    assert listed["ok"] is True
+    assert len(listed["data"]["records"]) == 2
+
+    get_handler = _build_get_financial_profile(_ctx())
+    latest = get_handler(GetFinancialProfileInput()).to_dict()
+    assert latest["data"]["profile"]["monthly_income"] == "12000.00"
+
+
+def test_delete_income_record_by_date_only(cli_db):
+    from datetime import date
+
+    from polaris.tools.analysis import (
+        _build_delete_income_record,
+        _build_list_income_history,
+        _build_set_monthly_income,
+    )
+
+    set_handler = _build_set_monthly_income(_ctx())
+    set_handler(
+        SetMonthlyIncomeInput(
+            monthly_income=Decimal("9000.00"), effective_date=date(2026, 4, 1)
+        )
+    )
+    set_handler(
+        SetMonthlyIncomeInput(
+            monthly_income=Decimal("11000.00"), effective_date=date(2026, 5, 1)
+        )
+    )
+
+    del_handler = _build_delete_income_record(_ctx())
+    out = del_handler(DeleteIncomeRecordInput(effective_date=date(2026, 4, 1))).to_dict()
+    assert out["ok"] is True
+    assert out["data"]["deleted"] == 1
+
+    list_handler = _build_list_income_history(_ctx())
+    remaining = list_handler(ListIncomeHistoryInput()).to_dict()
+    assert len(remaining["data"]["records"]) == 1
+    assert remaining["data"]["records"][0]["monthly_income"] == "11000.00"
+
+
+def test_delete_income_record_not_found_returns_error(cli_db):
+    from datetime import date
+
+    from polaris.tools.analysis import _build_delete_income_record
+
+    del_handler = _build_delete_income_record(_ctx())
+    out = del_handler(DeleteIncomeRecordInput(effective_date=date(2026, 1, 1))).to_dict()
+    assert out["ok"] is False
+    assert out["error"]["code"] == ResultCode.not_found.value
+
+
+def test_evaluate_purchase_persists_inline_monthly_income(cli_db, mock_orchestrator):
+    from polaris.profile.repository import UserIncomeHistoryRepository
+    from polaris.tools.analysis import _build_evaluate_purchase
+
+    mock_orchestrator.run_decision_with_timeout.return_value = {
+        "status": "completed",
+        "verdict": {"recommendation": "proceed", "confidence": "medium", "caveats": []},
+        "formatted_response": "ok",
+    }
+    handler = _build_evaluate_purchase(_ctx())
+    handler(
+        EvaluatePurchaseInput(
+            description="Notebook",
+            total_value=Decimal("2700.00"),
+            installments=18,
+            installment_value=Decimal("150.00"),
+            monthly_income=Decimal("30000.00"),
+        )
+    )
+
+    engine, _ = cli_db
+    with Session(engine) as session:
+        record = UserIncomeHistoryRepository(session).latest(42)
+    assert record is not None
+    assert record.monthly_income == Decimal("30000.00")
+    assert record.income_source == "purchase_prompt"
 
 
 def test_evaluate_purchase_paused_returns_pending_question(cli_db, mock_orchestrator):
@@ -257,7 +369,6 @@ def test_evaluate_purchase_uses_context_locale(cli_db, mock_orchestrator):
         assert MockOrch.called
 
 
-# ---- get_recent_decisions ----
 
 
 def test_get_recent_decisions_default_limit_10(cli_db):
@@ -393,7 +504,6 @@ def test_get_recent_decisions_empty(cli_db):
     assert d["data"]["decisions"] == []
 
 
-# ---- Tool registration ----
 
 
 def test_analysis_group_registered():
@@ -405,3 +515,7 @@ def test_analysis_group_registered():
     names = {t.name for t in tools}
     assert "evaluate_purchase" in names
     assert "get_recent_decisions" in names
+    assert "set_monthly_income" in names
+    assert "get_financial_profile" in names
+    assert "list_income_history" in names
+    assert "delete_income_record" in names

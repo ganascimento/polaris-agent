@@ -157,7 +157,7 @@ def test_run_handles_failure_with_rollback(db: Session, log_sink: io.StringIO, m
     )
     db.commit()
 
-    def boom(self, today_arg):
+    def boom(self, _today_arg):
         raise RuntimeError("explode")
 
     from polaris.cards.service import CardsService

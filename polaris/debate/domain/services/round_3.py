@@ -66,7 +66,7 @@ class Round3Runner:
                 round=3,
                 r1_messages=r1_messages,
                 r2_messages=r2_messages,
-                r2_partial_in_round=tuple(produced),
+                partial_in_round=tuple(produced),
             )
             inner = ThreadPoolExecutor(max_workers=1)
             try:

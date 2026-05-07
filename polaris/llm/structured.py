@@ -6,7 +6,7 @@ from langchain_core.runnables import Runnable
 from loguru import logger
 from pydantic import BaseModel, ValidationError
 
-_MAX_ERROR_LEN = 1000
+_MAX_ERROR_LEN = 600
 
 
 class StructuredOutputError(Exception):
@@ -50,8 +50,7 @@ def _build_retry_messages(
     error_text = _truncate(str(exc))
     retry_text = (
         f"Previous response failed validation:\n{error_text}\n\n"
-        f"Please respond again, strictly following the required schema.\n"
-        f"This is retry attempt {attempt_number}/{total_attempts}."
+        f"Return schema-valid output only. Retry {attempt_number}/{total_attempts}."
     )
     return [*original, HumanMessage(content=retry_text)]
 

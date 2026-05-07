@@ -157,7 +157,6 @@ def test_set_locale_invalid_returns_invalid_args(cli_db):
     assert d["error"]["code"] == ResultCode.invalid_args.value
 
 
-# ---- Tool group registration ----
 
 
 def test_system_group_registered_with_seven_tools():
@@ -178,7 +177,6 @@ def test_system_group_registered_with_seven_tools():
     }
 
 
-# ---- Unit tests for usage_stats helper ----
 
 
 def test_aggregate_for_month_zero_when_empty(cli_db):

@@ -45,6 +45,7 @@
   "bot.tool_failed": "Não consegui executar essa ação ({tool}). Motivo: {message}.",
   "bot.tool_succeeded": "Pronto: {description}.",
   "bot.unknown_file": "Não consegui identificar esse arquivo. Esperava planilha de gastos, fatura de cartão ou extrato bancário.",
+  "bot.download_timeout": "O Telegram demorou demais pra entregar seu arquivo. Tenta enviar de novo?",
   "category.debt_and_interest": "Dívidas e juros",
   "category.education": "Educação",
   "category.food": "Alimentação",

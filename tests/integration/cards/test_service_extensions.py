@@ -115,9 +115,6 @@ def _add_line(
     return lid
 
 
-# ---------------------------------------------------------------------------
-# list_cards / add_card / disable_card
-# ---------------------------------------------------------------------------
 
 
 def test_list_cards_excludes_inactive_by_default(integration_db_session: Session) -> None:
@@ -220,9 +217,6 @@ def test_resolve_card_ambiguous_last_four(integration_db_session: Session) -> No
         svc.resolve_card(last_four_digits="9999")
 
 
-# ---------------------------------------------------------------------------
-# list_invoices
-# ---------------------------------------------------------------------------
 
 
 def test_list_invoices_no_filter(integration_db_session: Session, ingestion_id: str) -> None:
@@ -278,9 +272,6 @@ def test_list_invoices_filter_by_reference_month(
     assert len(invoices) == 1
 
 
-# ---------------------------------------------------------------------------
-# list_active_purchases
-# ---------------------------------------------------------------------------
 
 
 def test_list_active_purchases_filters_terminated(integration_db_session: Session) -> None:
@@ -302,9 +293,6 @@ def test_list_active_purchases_filter_by_card(integration_db_session: Session) -
     assert len(actives) == 1 and actives[0].description == "A1"
 
 
-# ---------------------------------------------------------------------------
-# get_purchase_history
-# ---------------------------------------------------------------------------
 
 
 def test_get_purchase_history_by_id(integration_db_session: Session, ingestion_id: str) -> None:
@@ -365,9 +353,6 @@ def test_get_purchase_history_ambiguous_description(integration_db_session: Sess
         svc.get_purchase_history(description="Netflix", card_id=cid)
 
 
-# ---------------------------------------------------------------------------
-# get_invoice_total
-# ---------------------------------------------------------------------------
 
 
 def test_get_invoice_total_resolves_single_active_card(

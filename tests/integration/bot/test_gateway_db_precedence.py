@@ -71,7 +71,6 @@ def test_gateway_handles_db_failure_gracefully(cli_db, monkeypatch):
     @contextmanager
     def broken():
         raise RuntimeError("db down")
-        yield  # pragma: no cover
 
     monkeypatch.setattr("polaris.bot.gateway.get_session", broken)
 

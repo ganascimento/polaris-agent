@@ -97,7 +97,7 @@ def test_M7_budget_exceeded_blocks_mid_debate(monkeypatch):
         gate.check_or_raise()
     assert "budget" in str(preflight.value).lower()
 
-    def _budget_breaking_decide(snapshot_arg, visibility):
+    def _budget_breaking_decide(_snapshot_arg, visibility):
         gate.check_or_raise()  # raises BudgetExceededError
         return make_message(AgentName.conservative)
 

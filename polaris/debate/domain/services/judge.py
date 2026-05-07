@@ -15,7 +15,13 @@ from polaris.debate.domain.agent_message import (
 from polaris.debate.domain.services.missing_info_aggregator import AggregatedQuestion
 from polaris.debate.domain.snapshot import Snapshot
 
-_CRITICAL_CAVEAT_FIELDS = frozenset({"cashflow_projection", "emergency_reserve"})
+# Only fields that come from real data sources gate confidence. While
+# `emergency_reserve` and `spending_patterns` are stubs (no per-user feature
+# yet), surfacing their absence as a critical caveat would force every verdict
+# to confidence<=medium and rebaixaria todo agente high→medium for nothing.
+# When the stubs ship a real implementation, add the field back here and gate
+# on `has_emergency_reserve_data` / `has_spending_patterns_data` accordingly.
+_CRITICAL_CAVEAT_FIELDS = frozenset({"cashflow_projection"})
 
 
 class Recommendation(StrEnum):
@@ -37,6 +43,7 @@ class Caveat:
     kind: Literal[
         "data_quality",
         "agent_failure",
+        "cashflow_guard",
         "solo_missing_info",
         "unresolved_conditional",
         "pending_refute_after_r2",
@@ -57,6 +64,8 @@ class Verdict:
 
 @dataclass(frozen=True)
 class JudgeThresholds:
+    # Currency thresholds are BRL: Polaris is single-user pt-BR. If the project
+    # ever ships multi-locale, these become per-user config.
     low_balance_pct_of_avg_fixed: Decimal = Decimal("0.20")
     low_balance_absolute: Decimal = Decimal("500")
     reserve_consolidated_months: int = 3
@@ -72,6 +81,8 @@ class _Signals:
     reserve_consolidated: bool = False
     low_personal: bool = False
     marginal_impact: bool = False
+    current_cashflow_deficit_after_purchase: bool = False
+    affordable_later: bool = False
 
 
 def _avg_fixed_outflows_3m(snapshot: Snapshot) -> Decimal:
@@ -97,6 +108,12 @@ def _signal_reserve_consolidated(snapshot: Snapshot, t: JudgeThresholds) -> bool
 
 
 def _signal_low_personal(snapshot: Snapshot, t: JudgeThresholds) -> bool:
+    # Without real spending-patterns data the stub returns 0 for everything,
+    # which would otherwise dispatch the low_personal boost to quality_of_life
+    # in every debate. Gate on the flag so the boost only fires once the data
+    # source is wired up.
+    if not snapshot.data_quality.has_spending_patterns_data:
+        return False
     return snapshot.spending_patterns.personal_30d < t.low_personal_threshold_30d
 
 
@@ -107,12 +124,52 @@ def _signal_marginal_impact(snapshot: Snapshot, t: JudgeThresholds) -> bool:
     return snapshot.decision_request.total_value < avg * t.marginal_impact_pct_of_avg_fixed
 
 
+def _monthly_purchase_impact(snapshot: Snapshot) -> Decimal:
+    request = snapshot.decision_request
+    if request.installment_value is not None:
+        return request.installment_value
+    if request.installments > 1:
+        return request.total_value / Decimal(request.installments)
+    return request.total_value
+
+
+def _signal_cashflow_deficit_after_purchase(snapshot: Snapshot) -> bool:
+    """Trip if any of the next 3 months go negative on cashflow OR balance after
+    the purchase. Only inspecting month[0] would let an installment that breaks
+    month 2 or 3 sneak through (e.g. purchase fits today but a fixed expense in
+    the next month clears the balance)."""
+    affordability_months = snapshot.affordability_projection.months[:3]
+    if affordability_months:
+        return any(
+            m.free_cashflow_after_purchase < Decimal("0")
+            or m.projected_balance_after_purchase < Decimal("0")
+            for m in affordability_months
+        )
+
+    cashflow_months = snapshot.cashflow_projection.months[:3]
+    if not cashflow_months:
+        return False
+    monthly_impact = _monthly_purchase_impact(snapshot)
+    return any(
+        m.projected_balance_end - monthly_impact < Decimal("0") for m in cashflow_months
+    )
+
+
+def _signal_affordable_later(snapshot: Snapshot) -> bool:
+    projection = snapshot.affordability_projection
+    if not projection.months or projection.first_affordable_month is None:
+        return False
+    return projection.first_affordable_month != projection.months[0].reference_month
+
+
 def _compute_signals(snapshot: Snapshot, t: JudgeThresholds) -> _Signals:
     return _Signals(
         low_balance=_signal_low_balance(snapshot, t),
         reserve_consolidated=_signal_reserve_consolidated(snapshot, t),
         low_personal=_signal_low_personal(snapshot, t),
         marginal_impact=_signal_marginal_impact(snapshot, t),
+        current_cashflow_deficit_after_purchase=_signal_cashflow_deficit_after_purchase(snapshot),
+        affordable_later=_signal_affordable_later(snapshot),
     )
 
 
@@ -268,6 +325,11 @@ class DeterministicJudge:
         recommendation, winning_weight, unresolved = _stance_winner(
             valid, weights, snapshot, signals
         )
+        if signals.current_cashflow_deficit_after_purchase:
+            if signals.affordable_later:
+                recommendation = Recommendation.proceed_with_conditions
+            else:
+                recommendation = Recommendation.reject
 
         # arguments_by_agent (preserve order across rounds)
         args_by_agent: dict[AgentName, list[str]] = {}
@@ -279,6 +341,9 @@ class DeterministicJudge:
         data_set: set[str] = set()
         for m in valid:
             data_set.update(m.data_used)
+        if signals.current_cashflow_deficit_after_purchase:
+            data_set.add("cashflow_projection")
+            data_set.add("affordability_projection")
         data_cited = tuple(sorted(data_set))
 
         # caveats
@@ -288,6 +353,30 @@ class DeterministicJudge:
         ]
         for c in critical_dq:
             caveats.append(Caveat(kind="data_quality", detail=f"{c.field}: {c.reason}"))
+        if signals.current_cashflow_deficit_after_purchase:
+            monthly_impact = _monthly_purchase_impact(snapshot)
+            first_affordable = snapshot.affordability_projection.first_affordable_month
+            affordability_window = snapshot.affordability_projection.months[:3]
+            if affordability_window:
+                min_projected = min(
+                    m.projected_balance_before_purchase for m in affordability_window
+                )
+            else:
+                min_projected = min(
+                    (m.projected_balance_end for m in snapshot.cashflow_projection.months[:3]),
+                    default=Decimal("0"),
+                )
+            caveats.append(
+                Caveat(
+                    kind="cashflow_guard",
+                    detail=(
+                        "projected_balance_negative_after_purchase: "
+                        f"monthly_impact={monthly_impact}; "
+                        f"min_projected_balance_before_purchase_3m={min_projected}; "
+                        f"first_affordable_month={first_affordable}"
+                    ),
+                )
+            )
         for d in dropped:
             caveats.append(
                 Caveat(

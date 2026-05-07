@@ -24,8 +24,7 @@ class FewShotExample(BaseModel):
 
 def build_system_prompt() -> str:
     lines = [
-        "You are a transaction classifier for a personal finance assistant.",
-        "Given a transaction description, classify it into exactly one of the categories below.",
+        "Classify one transaction description into exactly one category.",
         "",
         "Categories:",
     ]
@@ -34,23 +33,19 @@ def build_system_prompt() -> str:
     lines += [
         "",
         "Rules:",
-        "1. The taxonomy is flat — no subcategories.",
-        "2. `debt_and_interest` is reserved for the cost of debt itself "
-        "(interest on revolving credit, late fees, bank charges). "
-        "Installment purchases are classified by the nature of the purchase, "
-        "not by `debt_and_interest`.",
-        "3. Mortgage / home financing is classified as `housing` (purpose, not debt).",
-        "4. `income` and `investments` may carry positive or negative values "
-        "(deposit vs. withdrawal); the category does not change with sign.",
-        "5. `other` is a last resort. If you have any reasonable hypothesis, "
-        "prefer the closest specific category.",
+        "1. Taxonomy is flat; no subcategories.",
+        "2. `debt_and_interest` = interest, late fees, bank charges. "
+        "Installment purchases use the purchase category.",
+        "3. Mortgage/home financing = `housing`.",
+        "4. `income` and `investments` can be positive or negative; sign does not change category.",
+        "5. `other` is a last resort; prefer the closest specific category.",
         "",
         "Confidence:",
-        "- `high` — the description is unambiguous (e.g., 'NETFLIX' → subscriptions).",
-        "- `medium` — likely category but some ambiguity (e.g., 'PADARIA' could be food or other).",
-        "- `low` — genuinely ambiguous; prefer flagging via low confidence rather than guessing.",
+        "- `high`: unambiguous, e.g. NETFLIX -> subscriptions.",
+        "- `medium`: likely, with ambiguity, e.g. PADARIA.",
+        "- `low`: genuinely ambiguous; flag low rather than overclaim.",
         "",
-        "Return only the JSON object matching the schema.",
+        "Return only schema-valid JSON.",
     ]
     return "\n".join(lines)
 

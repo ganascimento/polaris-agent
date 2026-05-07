@@ -4,8 +4,6 @@ import pytest
 
 from polaris.expenses._dates import due_date_for_month, parse_year_month
 
-# ── parse_year_month ─────────────────────────────────────────────────────
-
 
 def test_parse_year_month_valid():
     assert parse_year_month("2026-04") == (2026, 4)
@@ -28,7 +26,6 @@ def test_parse_year_month_invalid_month():
         parse_year_month("2026-00")
 
 
-# ── due_date_for_month ───────────────────────────────────────────────────
 
 
 def test_due_date_april_15():

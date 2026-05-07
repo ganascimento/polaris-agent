@@ -12,6 +12,7 @@ from telegram.ext import ContextTypes
 
 from polaris.audio import AudioBackendUnavailableError, AudioTranscriptionError, transcribe
 from polaris.bot.gateway import authorize_or_log
+from polaris.bot.handlers._format import strip_markdown
 from polaris.bot.handlers._typing import typing_indicator
 from polaris.config import get_settings
 from polaris.conversation.orchestrator import run_orchestrator
@@ -135,6 +136,6 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                 user.id,
                 transcription.confidence,
             )
-            await message.reply_text(response)
+            await message.reply_text(strip_markdown(response))
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

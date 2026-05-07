@@ -53,7 +53,6 @@ class FakeEmbedder:
         return out
 
 
-# ── exact match ──────────────────────────────────────────────────────────
 
 
 def test_create_when_no_existing_templates():
@@ -99,7 +98,6 @@ def test_exact_match_inactive_template_yields_noop():
     assert decisions[0].existing_template is tpl
 
 
-# ── fuzzy match ──────────────────────────────────────────────────────────
 
 
 def test_update_value_via_fuzzy_match():
@@ -185,7 +183,6 @@ def test_fuzzy_match_with_close_runner_up_falls_back_to_ambiguous():
     assert len(ambiguous) == 1
 
 
-# ── disable / noop on dropped templates ─────────────────────────────────
 
 
 def test_disable_when_template_missing_from_parse():
@@ -202,7 +199,6 @@ def test_noop_disable_when_already_inactive():
     assert decisions[0].action == "noop"
 
 
-# ── purity ──────────────────────────────────────────────────────────────
 
 
 def test_planner_pure_function_no_session_imports():
@@ -244,7 +240,6 @@ def test_planner_idempotent():
     assert [d.action for d in a] == [d.action for d in b]
 
 
-# ── DeltaDecision dataclass ──────────────────────────────────────────────
 
 
 def test_delta_decision_defaults():

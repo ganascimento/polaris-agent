@@ -50,9 +50,6 @@ def _llm_output(rows: list[dict]) -> MagicMock:
     return out
 
 
-# -----------------------------------------------------------------------------
-# CSV — header variants
-# -----------------------------------------------------------------------------
 
 
 def test_parse_simple_csv_with_header(fixtures_dir, integration_db_session):
@@ -137,9 +134,6 @@ def test_parse_csv_no_header(fixtures_dir, integration_db_session):
     assert len(result.rows) == 2
 
 
-# -----------------------------------------------------------------------------
-# XLSX / ODS
-# -----------------------------------------------------------------------------
 
 
 def test_parse_xlsx_via_openpyxl(tmp_path, integration_db_session):
@@ -177,9 +171,6 @@ def test_parse_ods_via_odf(tmp_path, integration_db_session):
     assert len(result.rows) == 1
 
 
-# -----------------------------------------------------------------------------
-# Local validation post-LLM
-# -----------------------------------------------------------------------------
 
 
 def test_parse_value_with_currency_prefix(fixtures_dir, integration_db_session):
@@ -293,9 +284,6 @@ def test_parse_empty_description_flags_row(fixtures_dir, integration_db_session)
     assert result.flagged[0]["field"] == "description"
 
 
-# -----------------------------------------------------------------------------
-# Structural failures
-# -----------------------------------------------------------------------------
 
 
 def test_parse_empty_csv_raises(fixtures_dir):
@@ -321,9 +309,6 @@ def test_parse_unsupported_extension_raises(tmp_path):
         parse_spreadsheet(path=p, original_name="x.txt")
 
 
-# -----------------------------------------------------------------------------
-# LLM behavior
-# -----------------------------------------------------------------------------
 
 
 def test_parse_llm_returns_empty_rows(fixtures_dir, integration_db_session):
@@ -403,9 +388,6 @@ def test_parse_total_input_rows_reflects_dataframe_length(fixtures_dir, integrat
     assert result.total_input_rows == 2
 
 
-# -----------------------------------------------------------------------------
-# Session ownership when caller does not pass session
-# -----------------------------------------------------------------------------
 
 
 def test_parse_session_owned_locally_when_not_passed(cli_db, fixtures_dir):
@@ -452,9 +434,6 @@ def test_parse_session_owned_locally_when_not_passed(cli_db, fixtures_dir):
     assert count >= 1
 
 
-# -----------------------------------------------------------------------------
-# Sample truncation
-# -----------------------------------------------------------------------------
 
 
 def test_dataframe_to_sample_truncates_long_input():
@@ -486,9 +465,6 @@ def test_dataframe_to_sample_includes_more_rows_truncated_marker():
     assert "20 more rows truncated" in sample
 
 
-# -----------------------------------------------------------------------------
-# Logs
-# -----------------------------------------------------------------------------
 
 
 def test_parse_logs_flagged_rows(log_sink, fixtures_dir, integration_db_session):
@@ -513,9 +489,6 @@ def test_parse_logs_flagged_rows(log_sink, fixtures_dir, integration_db_session)
     assert "empty_description" in out
 
 
-# -----------------------------------------------------------------------------
-# Result shape
-# -----------------------------------------------------------------------------
 
 
 def test_parsed_fixed_expense_row_is_pydantic_v2():

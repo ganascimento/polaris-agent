@@ -405,7 +405,6 @@ def test_upsert_does_not_commit(integration_db_session):
     assert integration_db_session.in_transaction()
 
 
-# ---- upsert_returning_model ----
 
 
 def test_upsert_returning_model_returns_model_instance(integration_db_session):

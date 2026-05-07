@@ -12,17 +12,13 @@ from polaris.llm import structured_output, with_today
 from polaris.llm.factory import get_llm
 
 _SYSTEM_PROMPT = (
-    "You are a file type classifier for a personal finance assistant.\n"
-    "Categorize the uploaded file into exactly one of:\n"
-    "- fixed_expenses_spreadsheet — a spreadsheet listing recurring monthly bills "
-    "with description, value, due day\n"
-    "- bank_statement — a checking-account statement with date, description, "
-    "value, balance\n"
-    "- credit_card_invoice — a credit-card invoice, often with installment "
-    "markers like 3/12\n"
-    "- unknown — none of the above\n\n"
+    "Classify the uploaded finance file as exactly one category:\n"
+    "- fixed_expenses_spreadsheet: recurring bills (description,value,due day)\n"
+    "- bank_statement: account rows (date,description,value,balance)\n"
+    "- credit_card_invoice: card invoice, often with installment markers like 3/12\n"
+    "- unknown: none of the above\n\n"
     "Examples:\n"
-    '1. "descricao;valor;vencimento\\naluguel;2500;10" -> fixed_expenses_spreadsheet\n'
+    '1. "descrição;valor;vencimento\\naluguel;2500;10" -> fixed_expenses_spreadsheet\n'
     '2. "data;histórico;valor;saldo\\n01/04;PIX;100;1000" -> bank_statement\n'
     '3. "FATURA NUBANK ... NOTEBOOK 3/12 R$ 250" -> credit_card_invoice\n'
     "4. random text -> unknown\n"

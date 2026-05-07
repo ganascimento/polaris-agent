@@ -8,10 +8,6 @@ from polaris.classification.subscription import (
 )
 from polaris.db.enums import SubscriptionSubcategory
 
-# ---------------------------------------------------------------------------
-# _LLMSubscriptionOutput
-# ---------------------------------------------------------------------------
-
 
 def test_llm_subscription_output_accepts_valid():
     out = _LLMSubscriptionOutput.model_validate(
@@ -71,9 +67,6 @@ def test_llm_subscription_output_rejects_invalid_confidence():
         )
 
 
-# ---------------------------------------------------------------------------
-# Prompts
-# ---------------------------------------------------------------------------
 
 
 def test_build_subscription_system_prompt_includes_all_6_subcategories():

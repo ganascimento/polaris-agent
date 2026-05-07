@@ -53,9 +53,6 @@ def log_sink():
         logger.remove(sink_id)
 
 
-# -----------------------------------------------------------------------------
-# Heuristic — CSV / XLSX
-# -----------------------------------------------------------------------------
 
 
 def test_classify_csv_fixed_expenses_via_heuristic(fixtures_dir):
@@ -94,9 +91,6 @@ def test_classify_xlsx_fixed_expenses_via_heuristic(make_xlsx):
     llm_mock.assert_not_called()
 
 
-# -----------------------------------------------------------------------------
-# Heuristic — PDF text
-# -----------------------------------------------------------------------------
 
 
 def test_classify_pdf_text_invoice_via_heuristic():
@@ -150,9 +144,6 @@ def test_classify_pdf_text_bank_statement_via_heuristic():
     llm_mock.assert_not_called()
 
 
-# -----------------------------------------------------------------------------
-# PDF image rejection
-# -----------------------------------------------------------------------------
 
 
 def test_classify_pdf_image_raises_pdf_image_error(log_sink):
@@ -214,9 +205,6 @@ def test_classify_pdf_image_at_threshold_passes(integration_db_session):
             )
 
 
-# -----------------------------------------------------------------------------
-# LLM fallback
-# -----------------------------------------------------------------------------
 
 
 def test_classify_unknown_csv_falls_back_to_llm(fixtures_dir, integration_db_session):
@@ -292,9 +280,6 @@ def test_classify_llm_propagates_budget_exceeded(fixtures_dir, integration_db_se
     assert llm_mock.call_count == 1
 
 
-# -----------------------------------------------------------------------------
-# pdftotext failures
-# -----------------------------------------------------------------------------
 
 
 def test_classify_pdftotext_unavailable():
@@ -338,9 +323,6 @@ def test_classify_pdftotext_called_process_error():
             )
 
 
-# -----------------------------------------------------------------------------
-# Session ownership when caller does not pass session
-# -----------------------------------------------------------------------------
 
 
 def test_classify_session_owned_locally_when_not_passed(cli_db, fixtures_dir):
@@ -413,9 +395,6 @@ def test_classify_session_passed_in_is_not_committed_locally(
     assert result.category == FileCategory.bank_statement
 
 
-# -----------------------------------------------------------------------------
-# Result shape / contract
-# -----------------------------------------------------------------------------
 
 
 def test_classification_result_is_pydantic_with_required_fields():

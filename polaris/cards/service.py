@@ -77,9 +77,6 @@ class CardsService:
             self._invoices.save(invoice)
         return invoices
 
-    # ------------------------------------------------------------------
-    # Tools API (feature 35)
-    # ------------------------------------------------------------------
 
     def list_cards(self, *, include_inactive: bool = False) -> list[CreditCard]:
         return self._cards.list_all(include_inactive=include_inactive)
@@ -256,7 +253,6 @@ class CardsService:
         _ = now or datetime.now(UTC)
         header = parse.header
 
-        # 1. Resolve card
         if selected_card_id is not None:
             card = self._cards.find_by_id(selected_card_id)
             if card is None:
@@ -297,7 +293,6 @@ class CardsService:
             card = cards[0]
         assert card.id is not None
 
-        # 2. Closing day backfill (best-effort: log + skip on conflict)
         if header.closing_date is not None:
             try:
                 if card.set_closing_day(header.closing_date.day):
@@ -311,7 +306,6 @@ class CardsService:
             except CardClosingDayAlreadySetError as exc:
                 logger.warning("apply_invoice: closing_day backfill skipped: {}", exc)
 
-        # 3. Cannot persist invoice without a reference_month
         if header.reference_month is None:
             result.pending_questions.append(
                 InvoicePendingQuestion(kind="missing_reference_month", parse_header=header)
@@ -319,7 +313,6 @@ class CardsService:
             logger.warning("apply_invoice: missing reference_month, aborting")
             return result
 
-        # 4. Persist invoice header (idempotent by (card_id, reference_month))
         invoice = self._invoices.upsert_invoice(
             Invoice(
                 id=str(uuid4()),
@@ -335,7 +328,6 @@ class CardsService:
         )
         result.invoice = invoice
 
-        # 5. Match lines
         narrow_lines = [
             MatcherParsedLine(
                 description=line.description,

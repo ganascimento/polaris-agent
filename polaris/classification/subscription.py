@@ -30,28 +30,22 @@ class SubscriptionResult:
 
 def build_subscription_system_prompt() -> str:
     lines = [
-        "You determine whether a transaction description is a subscription "
-        "and, if so, which subcategory it belongs to.",
+        "Classify whether a transaction is a recurring subscription; if yes, choose subcategory.",
         "",
         "Subcategories:",
-        "- streaming: Netflix, Spotify, Disney+, HBO, video/music streaming services",
-        "- gym: physical or online gym memberships, fitness apps with recurring billing",
-        "- saas: SaaS tools (GitHub, Notion, Figma, ChatGPT, productivity software)",
-        "- news: newspapers, magazines, news/journalism subscriptions",
-        "- app_subscription: mobile app subscriptions not covered by the above "
-        "(meditation apps, language apps, niche utilities)",
-        "- other: legitimate subscription that does not fit any of the 5 specific buckets "
-        "(hobby club, donation that recurs, etc.)",
+        "- streaming: Netflix, Spotify, Disney+, HBO, video/music streaming",
+        "- gym: gyms, fitness apps with recurring billing",
+        "- saas: GitHub, Notion, Figma, ChatGPT, productivity software",
+        "- news: newspapers, magazines, journalism",
+        "- app_subscription: recurring mobile apps outside the above",
+        "- other: valid subscription outside the 5 specific buckets",
         "",
         "Rules:",
-        "1. If the description is NOT a subscription "
-        "(e.g., a one-time grocery purchase miscategorized), set "
-        "is_subscription=false and subcategory=null.",
-        "2. If you are confident it is a subscription but cannot place it in one of "
-        "the 5 specific buckets, use `other`.",
-        "3. Confidence: high (unambiguous, e.g., 'NETFLIX'), medium (likely), low (uncertain).",
+        "1. Not recurring subscription -> is_subscription=false and subcategory=null.",
+        "2. Recurring but unbucketed -> `other`.",
+        "3. confidence: high=unambiguous, medium=likely, low=uncertain.",
         "",
-        "Return only the JSON object matching the schema.",
+        "Return only schema-valid JSON.",
     ]
     return "\n".join(lines)
 

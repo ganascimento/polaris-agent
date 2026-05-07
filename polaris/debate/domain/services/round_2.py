@@ -61,7 +61,7 @@ class Round2Runner:
             visibility = AgentVisibility(
                 round=2,
                 r1_messages=r1_messages,
-                r2_partial_in_round=tuple(produced),
+                partial_in_round=tuple(produced),
             )
             inner = ThreadPoolExecutor(max_workers=1)
             try:

@@ -165,7 +165,7 @@ def test_visibility_is_round_1_with_no_prior_messages():
         assert v.round == 1
         assert v.r1_messages == ()
         assert v.r2_messages == ()
-        assert v.r2_partial_in_round == ()
+        assert v.partial_in_round == ()
 
 
 def test_config_error_when_wrong_agent_count():
@@ -197,7 +197,6 @@ def test_no_retry_on_invalid():
     assert len(fake.calls) == 1
 
 
-# ---- DebateService.run_round_1 ----
 
 
 def _decision_request():

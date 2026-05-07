@@ -23,10 +23,11 @@ def _persist(session, provider: LLMProvider, model: str, api_key: str) -> None:
 
 
 def _callbacks(chat) -> list:
-    cfg = getattr(chat, "config", None)
-    if cfg is not None:
-        return list(cfg.get("callbacks") or [])
     return list(getattr(chat, "callbacks", None) or [])
+
+
+def _metadata(chat) -> dict:
+    return dict(getattr(chat, "metadata", None) or {})
 
 
 def test_get_llm_attaches_both_callbacks_in_order(integration_db_session):
@@ -51,7 +52,7 @@ def test_get_llm_each_call_creates_new_callback_instances(integration_db_session
 def test_get_llm_metadata_unchanged_by_budget_addition(integration_db_session):
     _persist(integration_db_session, LLMProvider.anthropic, "claude-sonnet-4-6", "sk-ant")
     chat = get_llm("orch", session=integration_db_session)
-    md = dict(chat.config.get("metadata") or {})
+    md = _metadata(chat)
     assert md["function_role"] == "orch"
     assert md["provider"] == "anthropic"
     assert md["model"] == "claude-sonnet-4-6"

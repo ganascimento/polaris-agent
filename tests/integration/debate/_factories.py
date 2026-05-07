@@ -14,6 +14,7 @@ from typing import Any
 
 from polaris.debate.domain.services.snapshot_builder import (
     SnapshotBuilder,
+    _AffordabilityInput,
     _CashflowInput,
     _CommitmentsInput,
     _HistoryMeta,
@@ -26,6 +27,7 @@ from polaris.debate.domain.snapshot import (
     CategoryAverage,
     DecisionRequest,
     MarketAssumption,
+    MonthlyAffordability,
     MonthlyCashflow,
     Snapshot,
     SpendingAnomaly,
@@ -63,6 +65,50 @@ def make_cashflow_input(
         for i, m in enumerate(range(5, 5 + months_count))
     )
     return _CashflowInput(current_balance=current_balance, months=months)
+
+
+def make_affordability_input(
+    *,
+    months_count: int = 12,
+    expected_income: Decimal = Decimal("8000.00"),
+    fixed_outflows: Decimal = Decimal("3500.00"),
+    card_outflows: Decimal = Decimal("1200.00"),
+    installment: Decimal = Decimal("666.67"),
+) -> _AffordabilityInput:
+    months = tuple(
+        MonthlyAffordability(
+            reference_month=f"2026-{m:02d}",
+            observed_inflows=expected_income,
+            expected_income=expected_income,
+            fixed_outflows_total=fixed_outflows,
+            fixed_outflows_paid=Decimal("0"),
+            fixed_outflows_open=fixed_outflows,
+            card_outflows=card_outflows,
+            new_purchase_installment=installment,
+            free_cashflow_before_purchase=expected_income - fixed_outflows - card_outflows,
+            free_cashflow_after_purchase=expected_income
+            - fixed_outflows
+            - card_outflows
+            - installment,
+            projected_balance_before_purchase=Decimal("5000.00"),
+            projected_balance_after_purchase=Decimal("5000.00") - installment,
+        )
+        for m in range(5, 5 + months_count)
+    )
+    first_affordable = next(
+        (
+            m.reference_month
+            for m in months
+            if m.free_cashflow_after_purchase >= Decimal("0")
+        ),
+        None,
+    )
+    return _AffordabilityInput(
+        months=months,
+        first_affordable_month=first_affordable,
+        income_source="observed_recent_inflows",
+        income_months_considered=3,
+    )
 
 
 def make_reserve_input(
@@ -179,11 +225,13 @@ def make_history_meta(
     months_of_history: int = 12,
     has_emergency_reserve_data: bool = True,
     has_market_rates: bool = True,
+    has_spending_patterns_data: bool = True,
 ) -> _HistoryMeta:
     return _HistoryMeta(
         months_of_history=months_of_history,
         has_emergency_reserve_data=has_emergency_reserve_data,
         has_market_rates=has_market_rates,
+        has_spending_patterns_data=has_spending_patterns_data,
     )
 
 
@@ -191,6 +239,7 @@ def make_snapshot(
     *,
     decision_request: DecisionRequest | None = None,
     cashflow_input: _CashflowInput | None = None,
+    affordability_input: _AffordabilityInput | None = None,
     reserve_input: _ReserveInput | None = _SENTINEL,
     patterns_input: _PatternsInput | None = None,
     commitments_input: _CommitmentsInput | None = None,
@@ -200,6 +249,7 @@ def make_snapshot(
     return SnapshotBuilder.build(
         decision_request=decision_request or make_decision_request(),
         cashflow_input=cashflow_input or make_cashflow_input(),
+        affordability_input=affordability_input or make_affordability_input(),
         reserve_input=make_reserve_input() if reserve_input is _SENTINEL else reserve_input,
         patterns_input=patterns_input or make_patterns_input(),
         commitments_input=commitments_input or make_commitments_input(),

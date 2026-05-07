@@ -109,7 +109,10 @@ class MissingInfoAggregator:
 
         solos: list[AggregatedQuestion] = []
         for key, items in sorted(groups.items()):
-            agents = tuple({a for a, _ in items})
+            # Sort agents deterministically so caveat detail is stable across
+            # otherwise-identical runs (sets iterate in insertion order in
+            # CPython 3.7+, but relying on that is brittle).
+            agents = tuple(sorted({a for a, _ in items}, key=lambda x: x.value))
             phrasings = tuple(o for _, o in items)
             solos.append(
                 AggregatedQuestion(

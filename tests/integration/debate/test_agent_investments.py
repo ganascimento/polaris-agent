@@ -123,7 +123,7 @@ def test_round_2_includes_r1_and_two_r2(llm_factory):
     visibility = AgentVisibility(
         round=2,
         r1_messages=r1,
-        r2_partial_in_round=(cons_r2, qol_r2),
+        partial_in_round=(cons_r2, qol_r2),
     )
     pyd = _valid_pyd(
         round=2,

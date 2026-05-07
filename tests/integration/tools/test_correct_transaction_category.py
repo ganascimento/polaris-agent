@@ -40,10 +40,6 @@ from polaris.tools._schemas.expenses import CorrectTransactionCategoryInput
 from polaris.tools.envelope import ResultCode
 from polaris.tools.expenses import _correct_transaction_category
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
 
 def _new_id() -> str:
     return str(uuid4())
@@ -225,9 +221,6 @@ def _correct_args(
     )
 
 
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
 
 
 def test_correct_category_bank_transaction(cli_db):

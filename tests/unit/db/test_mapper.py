@@ -34,7 +34,6 @@ class _Status(str, enum.Enum):
     closed = "closed"
 
 
-# ── flat model + entity ───────────────────────────────────────────────────
 
 
 class SimpleRowModel(_TestBase):
@@ -61,7 +60,6 @@ class SimpleRowMapper(Mapper[SimpleRowModel, SimpleRow]):
     ignore_columns = frozenset({"created_at"})
 
 
-# ── parent + child relationship ───────────────────────────────────────────
 
 
 class ParentRowModel(_TestBase):
@@ -112,9 +110,6 @@ class ParentRowMapper(Mapper[ParentRowModel, ParentRow]):
     relationships = {"children": ChildRowMapper}
 
 
-# ─────────────────────────────────────────────────────────────────────────
-# Validation
-# ─────────────────────────────────────────────────────────────────────────
 
 
 def test_aligned_mapper_loads_without_error():
@@ -266,9 +261,6 @@ def test_relationship_value_must_be_mapper_subclass():
             relationships = {"children": NotAMapper}  # type: ignore[dict-item]
 
 
-# ─────────────────────────────────────────────────────────────────────────
-# Conversion: to_entity
-# ─────────────────────────────────────────────────────────────────────────
 
 
 def test_to_entity_copies_columns_and_skips_ignored():
@@ -310,9 +302,6 @@ def test_to_entity_rejects_wrong_row_type():
         SimpleRowMapper.to_entity(object())  # type: ignore[arg-type]
 
 
-# ─────────────────────────────────────────────────────────────────────────
-# Conversion: to_model
-# ─────────────────────────────────────────────────────────────────────────
 
 
 def test_to_model_creates_new_row():
@@ -423,9 +412,6 @@ def test_to_model_update_preserves_existing_relationships():
     assert existing.children[0].label == "old-rent"
 
 
-# ─────────────────────────────────────────────────────────────────────────
-# Abstract mapper
-# ─────────────────────────────────────────────────────────────────────────
 
 
 def test_abstract_mapper_cannot_convert():

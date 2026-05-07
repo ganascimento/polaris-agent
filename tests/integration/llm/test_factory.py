@@ -122,7 +122,7 @@ def test_get_llm_role_propagated_to_metadata(integration_db_session):
         "sk-ant-meta",
     )
     chat = get_llm("agent_conservative", session=integration_db_session)
-    md = dict(chat.config.get("metadata") or {}) if hasattr(chat, "config") else {}
+    md = dict(getattr(chat, "metadata", None) or {})
     assert md.get("function_role") == "agent_conservative"
 
 

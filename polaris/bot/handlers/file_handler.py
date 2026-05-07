@@ -18,12 +18,14 @@ from pathlib import Path
 
 from loguru import logger
 from telegram import Update
+from telegram.error import TimedOut
 from telegram.ext import ContextTypes
 
 from polaris.bot.gateway import authorize_or_log
 from polaris.bot.handlers._messages import (
     budget_exceeded,
     confirm_classification,
+    download_timeout,
     pdf_image_rejected,
     unknown_file,
 )
@@ -182,14 +184,24 @@ async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         user.id,
     )
     token = new_token()
-    file = await doc.get_file()
     settings = get_settings()
     tmp_dir = Path(settings.data_dir) / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     tmp_path = tmp_dir / f"{token}{Path(doc.file_name or '').suffix}"
     async with typing_indicator(update.effective_chat):
         try:
-            await file.download_to_drive(custom_path=str(tmp_path))
+            try:
+                file = await doc.get_file()
+                await file.download_to_drive(custom_path=str(tmp_path))
+            except TimedOut:
+                logger.warning(
+                    "file_handler: telegram download timed out for {} ({} bytes) from {}",
+                    doc.file_name,
+                    doc.file_size,
+                    user.id,
+                )
+                await message.reply_text(download_timeout())
+                return
             persisted = _persist_upload(
                 src_path=tmp_path,
                 telegram_user_id=user.id,

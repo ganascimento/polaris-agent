@@ -59,7 +59,6 @@ def log_sink():
         logger.remove(sink_id)
 
 
-# ---- LLM call ----
 
 
 def test_format_calls_llm_with_correct_role(llm_factory):
@@ -130,7 +129,6 @@ def test_format_includes_caveats_in_prompt(llm_factory):
     assert "cashflow_projection" in user_content
 
 
-# ---- Fallback ----
 
 
 def test_format_falls_back_on_llm_exception(llm_factory, log_sink):
@@ -202,7 +200,6 @@ def test_fallback_no_recommendation_returns_polite_message(llm_factory):
     assert isinstance(result, str) and len(result) > 0
 
 
-# ---- Prompt static checks ----
 
 
 def test_prompt_is_ascii_english():

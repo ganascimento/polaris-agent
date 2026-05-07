@@ -20,15 +20,21 @@ from polaris.debate.repository import DebateSessionRepository
 from polaris.debate.service import SnapshotService
 from polaris.llm.budget import BudgetExceededError
 from polaris.llm.factory import get_llm
+from polaris.profile.repository import UserIncomeHistoryRepository
 from polaris.tools._schemas.analysis import (
+    DeleteIncomeRecordInput,
     EvaluatePurchaseInput,
+    GetFinancialProfileInput,
     GetRecentDecisionsInput,
+    ListIncomeHistoryInput,
+    SetMonthlyIncomeInput,
 )
 from polaris.tools.envelope import Result, ResultCode
 from polaris.tools.registry import ToolContext, ToolGroup, register_group
 
 META_TOOL_DESCRIPTION = (
-    "evaluate financial decisions via multi-agent debate; list past evaluated decisions"
+    "analysis: evaluate purchase decisions via debate; record/list/delete monthly "
+    "income history; list prior decisions"
 )
 
 
@@ -109,6 +115,14 @@ def _build_evaluate_purchase(context: ToolContext):
         )
         with _engine_module.get_session() as session:
             try:
+                if args.monthly_income is not None:
+                    UserIncomeHistoryRepository(session).add(
+                        telegram_user_id=context.telegram_user_id,
+                        monthly_income=args.monthly_income,
+                        effective_date=context.now.date(),
+                        income_source="purchase_prompt",
+                        now=context.now,
+                    )
                 snapshot = SnapshotService(session).materialize(
                     telegram_user_id=context.telegram_user_id,
                     decision_request=decision_request,
@@ -118,10 +132,34 @@ def _build_evaluate_purchase(context: ToolContext):
                     telegram_user_id=context.telegram_user_id, snapshot=snapshot
                 )
                 debate_id = debate.id
+                first_month = snapshot.cashflow_projection.months[0]
+                first_affordability = snapshot.affordability_projection.months[0]
                 session.commit()
             except Exception:
                 session.rollback()
                 raise
+        # Log only after commit so a rollback doesn't leave a misleading
+        # "debate_created" entry pointing to a debate that doesn't exist.
+        logger.info(
+            "analysis.evaluate_purchase: debate_created id={} uid={} description={!r} "
+            "total={} installments={} installment_value={} current_balance={} "
+            "first_month={} fixed_outflows={} projected_balance_end={} "
+            "expected_income={} free_cashflow_after_purchase={} "
+            "first_affordable_month={}",
+            debate_id,
+            context.telegram_user_id,
+            decision_request.description,
+            decision_request.total_value,
+            decision_request.installments,
+            decision_request.installment_value,
+            snapshot.cashflow_projection.current_balance,
+            first_month.reference_month,
+            first_month.fixed_outflows,
+            first_month.projected_balance_end,
+            first_affordability.expected_income,
+            first_affordability.free_cashflow_after_purchase,
+            snapshot.affordability_projection.first_affordable_month,
+        )
 
         try:
             orch = _build_orchestrator(
@@ -152,6 +190,14 @@ def _build_evaluate_purchase(context: ToolContext):
             )
 
         verdict = final.get("verdict") or {}
+        logger.info(
+            "analysis.evaluate_purchase: debate_completed id={} status={} recommendation={} "
+            "confidence={}",
+            debate_id,
+            final.get("status"),
+            verdict.get("recommendation"),
+            verdict.get("confidence"),
+        )
         return Result.from_ok(
             {
                 "status": "completed",
@@ -159,6 +205,102 @@ def _build_evaluate_purchase(context: ToolContext):
                 "recommendation": verdict.get("recommendation"),
                 "confidence": verdict.get("confidence"),
                 "formatted_response": final.get("formatted_response"),
+            }
+        )
+
+    return _handler
+
+
+def _record_to_dict(record) -> dict:
+    return {
+        "monthly_income": str(record.monthly_income),
+        "income_source": record.income_source,
+        "effective_date": record.effective_date.isoformat(),
+        "recorded_at": record.created_at.isoformat(),
+    }
+
+
+def _build_set_monthly_income(context: ToolContext):
+    def _handler(args: SetMonthlyIncomeInput) -> Result:
+        effective_date = args.effective_date or context.now.date()
+        with _engine_module.get_session() as session:
+            try:
+                record = UserIncomeHistoryRepository(session).add(
+                    telegram_user_id=context.telegram_user_id,
+                    monthly_income=args.monthly_income,
+                    effective_date=effective_date,
+                    income_source=args.income_source,
+                    now=context.now,
+                )
+                session.commit()
+            except Exception:
+                session.rollback()
+                raise
+        return Result.from_ok({"record": _record_to_dict(record)})
+
+    return _handler
+
+
+def _build_get_financial_profile(context: ToolContext):
+    def _handler(args: GetFinancialProfileInput) -> Result:
+        _ = args
+        with _engine_module.get_session() as session:
+            try:
+                record = UserIncomeHistoryRepository(session).latest(context.telegram_user_id)
+                session.commit()
+            except Exception:
+                session.rollback()
+                raise
+        if record is None:
+            return Result.from_ok({"profile": None})
+        return Result.from_ok({"profile": _record_to_dict(record)})
+
+    return _handler
+
+
+def _build_list_income_history(context: ToolContext):
+    def _handler(args: ListIncomeHistoryInput) -> Result:
+        with _engine_module.get_session() as session:
+            try:
+                records = UserIncomeHistoryRepository(session).list(
+                    context.telegram_user_id, limit=args.limit
+                )
+                session.commit()
+            except Exception:
+                session.rollback()
+                raise
+        return Result.from_ok({"records": [_record_to_dict(r) for r in records]})
+
+    return _handler
+
+
+def _build_delete_income_record(context: ToolContext):
+    def _handler(args: DeleteIncomeRecordInput) -> Result:
+        with _engine_module.get_session() as session:
+            try:
+                deleted = UserIncomeHistoryRepository(session).delete(
+                    telegram_user_id=context.telegram_user_id,
+                    effective_date=args.effective_date,
+                    monthly_income=args.monthly_income,
+                )
+                session.commit()
+            except Exception:
+                session.rollback()
+                raise
+        if deleted == 0:
+            return Result.from_fail(
+                ResultCode.not_found,
+                "no income record matched the given effective_date"
+                + (" and monthly_income" if args.monthly_income is not None else ""),
+                retry_hint="call list_income_history to see available records",
+            )
+        return Result.from_ok(
+            {
+                "deleted": deleted,
+                "effective_date": args.effective_date.isoformat(),
+                "monthly_income": (
+                    str(args.monthly_income) if args.monthly_income is not None else None
+                ),
             }
         )
 
@@ -232,28 +374,80 @@ _wrap_evaluate_purchase = _wrap(
 _wrap_get_recent_decisions = _wrap(
     _build_get_recent_decisions, GetRecentDecisionsInput, "get_recent_decisions"
 )
+_wrap_set_monthly_income = _wrap(
+    _build_set_monthly_income, SetMonthlyIncomeInput, "set_monthly_income"
+)
+_wrap_get_financial_profile = _wrap(
+    _build_get_financial_profile, GetFinancialProfileInput, "get_financial_profile"
+)
+_wrap_list_income_history = _wrap(
+    _build_list_income_history, ListIncomeHistoryInput, "list_income_history"
+)
+_wrap_delete_income_record = _wrap(
+    _build_delete_income_record, DeleteIncomeRecordInput, "delete_income_record"
+)
 
 
 _TOOL_DEFS: list[tuple[str, str, Callable, type[BaseModel]]] = [
     (
         "evaluate_purchase",
         (
-            "Evaluate a purchase decision via multi-agent debate. "
-            "Input: description, total_value (BRL, > 0), installments (default 1), "
-            "installment_value, intended_date, user_intent. Returns recommendation, "
-            "confidence, and a localized prose response. May pause and ask the user "
-            "if agents need more information."
+            "Evaluate a purchase via multi-agent debate. Inputs: description, total_value "
+            "BRL, installments, installment_value, intended_date, user_intent, optional "
+            "monthly_income. Returns recommendation/confidence/localized response; may pause "
+            "for more info."
         ),
         _wrap_evaluate_purchase,
         EvaluatePurchaseInput,
     ),
     (
+        "set_monthly_income",
+        (
+            "Append a monthly-income record to the user's history. Use when the user "
+            "states their salary/renda/ganho/faturamento mensal — both 'meu salário é X' "
+            "and 'recebi X esse mês'. effective_date defaults to today; pass it explicitly "
+            "only if the user states a different month/date. Each call inserts a NEW row; "
+            "the most recent (by effective_date, then recorded_at) is treated as the "
+            "current monthly income."
+        ),
+        _wrap_set_monthly_income,
+        SetMonthlyIncomeInput,
+    ),
+    (
+        "get_financial_profile",
+        (
+            "Return the user's most recent monthly-income record (monthly_income, "
+            "effective_date, income_source, recorded_at) used by purchase analysis. "
+            "Returns {profile: null} if the user never declared income."
+        ),
+        _wrap_get_financial_profile,
+        GetFinancialProfileInput,
+    ),
+    (
+        "list_income_history",
+        (
+            "List the user's monthly-income history ordered by effective_date desc "
+            "(then recorded_at desc). Filter: limit (default 10, max 50)."
+        ),
+        _wrap_list_income_history,
+        ListIncomeHistoryInput,
+    ),
+    (
+        "delete_income_record",
+        (
+            "Delete monthly-income record(s) by effective_date (REQUIRED). Optional "
+            "monthly_income narrows to a specific row. Without monthly_income, deletes "
+            "every record on that date. If the user gives only an amount, ASK for the "
+            "date before calling — do not guess. Returns {deleted: int}."
+        ),
+        _wrap_delete_income_record,
+        DeleteIncomeRecordInput,
+    ),
+    (
         "get_recent_decisions",
         (
-            "List the most recent debates evaluated for the user. "
-            "Filters: limit (default 10, max 50), recommendation (proceed | reject | "
-            "proceed_with_conditions | no_recommendation). Returns id, status, description, "
-            "total_value, recommendation, confidence, caveats_count, timestamps."
+            "List recent evaluated debates. Filters: limit (default 10, max 50), "
+            "recommendation. Returns id/status/description/value/recommendation/confidence."
         ),
         _wrap_get_recent_decisions,
         GetRecentDecisionsInput,

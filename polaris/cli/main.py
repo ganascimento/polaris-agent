@@ -36,7 +36,7 @@ def _version_callback(value: bool) -> None:
 @app.callback()
 def root(
     ctx: typer.Context,
-    version: bool = typer.Option(
+    _version: bool = typer.Option(
         False,
         "--version",
         callback=_version_callback,
@@ -46,8 +46,6 @@ def root(
 ) -> None:
     from polaris.observability import configure_logging
 
-    # The daemon (`polaris run`) wants full INFO on stdout; admin subcommands
-    # only need WARNING+ so their structured output isn't mixed with boot lines.
     stdout_level = None if ctx.invoked_subcommand == "run" else "WARNING"
     configure_logging(stdout_level=stdout_level)
 
@@ -62,7 +60,6 @@ def run_command() -> None:
     except Exception as err:
         raise typer.Exit(code=1) from err
 
-    # Lazy import keeps `polaris --version` and admin subcommands fast.
     from polaris import scheduler as _scheduler
     from polaris.bot import run_bot_sync
 

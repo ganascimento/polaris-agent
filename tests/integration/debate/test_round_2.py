@@ -148,9 +148,9 @@ def test_visibility_per_agent():
     agents = _three_ok()
     by_name = {a.agent_name: a for a in agents}
     Round2Runner(agents=agents).run(snapshot=snapshot, r1_messages=r1)
-    assert len(by_name[AgentName.conservative].calls[0].r2_partial_in_round) == 0
-    assert len(by_name[AgentName.quality_of_life].calls[0].r2_partial_in_round) == 1
-    assert len(by_name[AgentName.investments].calls[0].r2_partial_in_round) == 2
+    assert len(by_name[AgentName.conservative].calls[0].partial_in_round) == 0
+    assert len(by_name[AgentName.quality_of_life].calls[0].partial_in_round) == 1
+    assert len(by_name[AgentName.investments].calls[0].partial_in_round) == 2
     for a in agents:
         assert a.calls[0].r1_messages == r1
         assert a.calls[0].round == 2
@@ -190,7 +190,7 @@ def test_missing_responds_to_becomes_failure(log_sink):
     by_name = {a.agent_name: a for a in agents}
     result = Round2Runner(agents=agents).run(snapshot=snapshot, r1_messages=_r1_msgs())
     assert any(f.reason == "missing_responds_to" for f in result.failures)
-    assert by_name[AgentName.quality_of_life].calls[0].r2_partial_in_round == ()
+    assert by_name[AgentName.quality_of_life].calls[0].partial_in_round == ()
     assert "WARNING" in log_sink.getvalue()
 
 
@@ -396,7 +396,6 @@ def test_runner_accepts_agents_in_any_order_but_executes_in_fixed_order():
     ]
 
 
-# ---- DebateService.run_round_2 ----
 
 
 def _create_debate_with_r1(session: Session) -> str:

@@ -23,10 +23,8 @@ from polaris.llm import (
 from polaris.schemas.alert_formatter import AlertFormatterOutput
 
 _SYSTEM_PROMPT = (
-    "You are a friendly financial assistant. Consolidate the JSON alert payloads "
-    "into a single short Telegram message in {locale}. Keep it warm, under 600 "
-    "characters, group items by topic, no markdown headers. Output the final "
-    "message as the `message` field of the structured output."
+    "Consolidate JSON alert payloads into one warm Telegram message in {locale}. "
+    "Max 600 chars, group by topic, no markdown headers. Output only `message`."
 )
 
 _warned_disabled = False

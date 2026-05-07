@@ -132,7 +132,7 @@ def test_round_2_partial_r2_visible(llm_factory):
         _r1_message(AgentName.investments),
     )
     qol_r2 = _r2_message(AgentName.quality_of_life, key_arguments=("qol r2 says approve",))
-    visibility = AgentVisibility(round=2, r1_messages=r1, r2_partial_in_round=(qol_r2,))
+    visibility = AgentVisibility(round=2, r1_messages=r1, partial_in_round=(qol_r2,))
     pyd = _valid_pyd(
         round=2,
         responds_to=[{"agent": "quality_of_life", "argument_idx": 0, "type": "refute"}],

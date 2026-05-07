@@ -42,9 +42,6 @@ def _config(alert_id: str, *, thresholds: dict | None = None) -> AlertConfig:
     )
 
 
-# ---------------------------------------------------------------------------
-# bills_due_today
-# ---------------------------------------------------------------------------
 
 
 class TestBillsDueToday:
@@ -106,9 +103,6 @@ class TestBillsDueToday:
             assert "value" in t.payload
 
 
-# ---------------------------------------------------------------------------
-# overdue_unpaid
-# ---------------------------------------------------------------------------
 
 
 class TestOverdueUnpaid:
@@ -158,9 +152,6 @@ class TestOverdueUnpaid:
             assert t.payload["days_overdue"] >= 1
 
 
-# ---------------------------------------------------------------------------
-# low_balance
-# ---------------------------------------------------------------------------
 
 
 class TestLowBalance:
@@ -222,9 +213,6 @@ class TestLowBalance:
         assert triggers == []
 
 
-# ---------------------------------------------------------------------------
-# invoice_above_average
-# ---------------------------------------------------------------------------
 
 
 class TestInvoiceAboveAverage:
@@ -328,9 +316,6 @@ class TestInvoiceAboveAverage:
         assert triggers == []
 
 
-# ---------------------------------------------------------------------------
-# category_over_average
-# ---------------------------------------------------------------------------
 
 
 class TestCategoryOverAverage:
@@ -392,9 +377,6 @@ class TestCategoryOverAverage:
         assert all(t.payload["category"] != TransactionCategory.food.value for t in triggers)
 
 
-# ---------------------------------------------------------------------------
-# idle_personal_spending
-# ---------------------------------------------------------------------------
 
 
 class TestIdlePersonalSpending:
@@ -438,9 +420,6 @@ class TestIdlePersonalSpending:
         assert triggers == []
 
 
-# ---------------------------------------------------------------------------
-# new_subscription
-# ---------------------------------------------------------------------------
 
 
 class TestNewSubscription:
@@ -505,9 +484,6 @@ class TestNewSubscription:
         assert triggers == []
 
 
-# ---------------------------------------------------------------------------
-# subscription_overlimit
-# ---------------------------------------------------------------------------
 
 
 class TestSubscriptionOverlimit:
@@ -568,9 +544,6 @@ class TestSubscriptionOverlimit:
         assert triggers == []
 
 
-# ---------------------------------------------------------------------------
-# installment_freed_next
-# ---------------------------------------------------------------------------
 
 
 class TestInstallmentFreedNext:
@@ -614,9 +587,6 @@ class TestInstallmentFreedNext:
         assert triggers == []
 
 
-# ---------------------------------------------------------------------------
-# surplus_streak
-# ---------------------------------------------------------------------------
 
 
 class TestSurplusStreak:
@@ -672,9 +642,6 @@ class TestSurplusStreak:
         assert triggers == []
 
 
-# ---------------------------------------------------------------------------
-# commitment_ending
-# ---------------------------------------------------------------------------
 
 
 class TestCommitmentEnding:
@@ -734,9 +701,6 @@ class TestCommitmentEnding:
         assert triggers == []
 
 
-# ---------------------------------------------------------------------------
-# invoice_closed
-# ---------------------------------------------------------------------------
 
 
 class TestInvoiceClosed:
@@ -795,9 +759,6 @@ class TestInvoiceClosed:
         assert triggers == []
 
 
-# ---------------------------------------------------------------------------
-# AlertTrigger contract
-# ---------------------------------------------------------------------------
 
 
 def test_alert_trigger_is_frozen_dataclass() -> None:

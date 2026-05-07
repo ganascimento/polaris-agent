@@ -29,7 +29,7 @@ from polaris.tools._schemas.cards import (
 from polaris.tools.envelope import Result, ResultCode
 from polaris.tools.registry import ToolContext, ToolGroup, register_group
 
-META_TOOL_DESCRIPTION = "credit cards, invoices, installment purchases"
+META_TOOL_DESCRIPTION = "credit cards: cards, invoices, invoice totals, installment purchases"
 
 
 def _now() -> datetime:
@@ -124,11 +124,6 @@ def _nicknames_by_id(session, card_ids: set[str]) -> dict[str, str]:
         if card is not None:
             out[cid] = card.nickname
     return out
-
-
-# ---------------------------------------------------------------------------
-# Handlers
-# ---------------------------------------------------------------------------
 
 
 def _list_cards(args: ListCardsInput) -> Result:
@@ -333,11 +328,6 @@ def _get_invoice_total(args: GetInvoiceTotalInput) -> Result:
     return Result.from_ok(payload)
 
 
-# ---------------------------------------------------------------------------
-# Wrapping + registration
-# ---------------------------------------------------------------------------
-
-
 def _wrap(handler, model, name: str):
     def _wrapped(**kwargs) -> Result:
         try:
@@ -365,10 +355,7 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     ),
     (
         "add_card",
-        (
-            "Register a new credit card (nickname, optional last_four_digits, "
-            "brand, optional closing_day)."
-        ),
+        "Register a credit card: nickname, brand, optional last_four_digits/closing_day.",
         _add_card,
         AddCardInput,
     ),
@@ -380,10 +367,7 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     ),
     (
         "list_invoices",
-        (
-            "List credit_card_invoice rows. Optional filters: card_id/nickname, "
-            "reference_month, status."
-        ),
+        "List credit_card_invoice rows. Optional card_id/nickname, reference_month, status.",
         _list_invoices,
         ListInvoicesInput,
     ),
@@ -395,7 +379,7 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     ),
     (
         "get_purchase_history",
-        "Return all installment lines for a purchase, identified by id or by description+card.",
+        "Return all installment lines for one purchase by id or description+card.",
         _get_purchase_history,
         GetPurchaseHistoryInput,
     ),

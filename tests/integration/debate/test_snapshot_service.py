@@ -18,11 +18,13 @@ from polaris.db.enums import DebateStatus, IngestionStatus
 from polaris.db.models.bank_transaction import BankTransactionModel
 from polaris.db.models.credit_card import CreditCardModel
 from polaris.db.models.credit_card_purchase import CreditCardPurchaseModel
+from polaris.db.models.fixed_expense_entry import FixedExpenseEntryModel
 from polaris.db.models.ingestion_log import IngestionLogModel
 from polaris.db.models.market_rate import MarketRateModel
 from polaris.debate.domain.snapshot import DecisionRequest
 from polaris.debate.repository import DebateSessionRepository
 from polaris.debate.service import SnapshotService
+from polaris.profile.repository import UserIncomeHistoryRepository
 
 _TODAY = date(2026, 5, 15)
 
@@ -124,7 +126,7 @@ def _seed_minimal(session: Session) -> dict[str, str]:
     return {"card_id": card_id}
 
 
-def test_materialize_returns_snapshot_with_eight_fields(integration_db_session: Session):
+def test_materialize_returns_snapshot_with_expected_fields(integration_db_session: Session):
     _seed_minimal(integration_db_session)
     service = SnapshotService(integration_db_session)
     snapshot = service.materialize(
@@ -134,6 +136,7 @@ def test_materialize_returns_snapshot_with_eight_fields(integration_db_session: 
     )
     assert snapshot.decision_request.description == "Notebook Dell XPS"
     assert snapshot.cashflow_projection is not None
+    assert snapshot.affordability_projection is not None
     assert snapshot.emergency_reserve is not None
     assert snapshot.spending_patterns is not None
     assert snapshot.credit_card_commitments is not None
@@ -176,6 +179,172 @@ def test_materialize_credit_card_total_matches_active(integration_db_session: Se
         today=_TODAY,
     )
     assert snapshot.credit_card_commitments.total_monthly == Decimal("500.00")
+
+
+def test_materialize_cashflow_uses_fixed_expense_entries(integration_db_session: Session):
+    _seed_minimal(integration_db_session)
+    paid_at = datetime(2026, 5, 6, 10, 0, tzinfo=UTC)
+    integration_db_session.add_all(
+        [
+            FixedExpenseEntryModel(
+                id=str(uuid4()),
+                template_id=None,
+                reference_month="2026-05",
+                description="Condominio",
+                category="housing",
+                due_date=date(2026, 5, 6),
+                value=Decimal("688.00"),
+                paid=True,
+                paid_at=paid_at,
+            ),
+            FixedExpenseEntryModel(
+                id=str(uuid4()),
+                template_id=None,
+                reference_month="2026-05",
+                description="Cartao",
+                category="card",
+                due_date=date(2026, 5, 15),
+                value=Decimal("8650.00"),
+                paid=False,
+                paid_at=None,
+            ),
+        ]
+    )
+    integration_db_session.commit()
+
+    service = SnapshotService(integration_db_session)
+    snapshot = service.materialize(
+        telegram_user_id=42,
+        decision_request=_decision_request(),
+        today=date(2026, 5, 6),
+    )
+
+    may = snapshot.cashflow_projection.months[0]
+    assert may.reference_month == "2026-05"
+    assert may.inflows == Decimal("8000.00")
+    assert may.fixed_outflows == Decimal("9338.00")
+    assert may.projected_balance_end == Decimal("-2650.00")
+
+    affordability = snapshot.affordability_projection.months[0]
+    assert affordability.reference_month == "2026-05"
+    assert affordability.expected_income == Decimal("8000.00")
+    assert affordability.fixed_outflows_total == Decimal("9338.00")
+    assert affordability.fixed_outflows_paid == Decimal("688.00")
+    assert affordability.fixed_outflows_open == Decimal("8650.00")
+    assert affordability.new_purchase_installment == Decimal("666.67")
+    assert affordability.free_cashflow_after_purchase == Decimal("-2004.67")
+
+
+def test_materialize_affordability_can_recommend_waiting_for_future_month(
+    integration_db_session: Session,
+):
+    _seed_minimal(integration_db_session)
+    ingestion_id = integration_db_session.query(IngestionLogModel.id).first()[0]
+    integration_db_session.add(
+        BankTransactionModel(
+            id=str(uuid4()),
+            occurred_at=datetime(2026, 5, 2, 9, 0, tzinfo=UTC),
+            value=Decimal("22000.00"),
+            description="extra income",
+            raw_description="RENDA EXTRA",
+            category="income",
+            ingestion_id=ingestion_id,
+        )
+    )
+    integration_db_session.add_all(
+        [
+            FixedExpenseEntryModel(
+                id=str(uuid4()),
+                template_id=None,
+                reference_month="2026-05",
+                description="Maio pesado",
+                category="other",
+                due_date=date(2026, 5, 20),
+                value=Decimal("30828.43"),
+                paid=False,
+                paid_at=None,
+            ),
+            FixedExpenseEntryModel(
+                id=str(uuid4()),
+                template_id=None,
+                reference_month="2026-06",
+                description="Junho normal",
+                category="other",
+                due_date=date(2026, 6, 20),
+                value=Decimal("15000.00"),
+                paid=False,
+                paid_at=None,
+            ),
+        ]
+    )
+    integration_db_session.commit()
+
+    service = SnapshotService(integration_db_session)
+    snapshot = service.materialize(
+        telegram_user_id=42,
+        decision_request=DecisionRequest(
+            description="Notebook",
+            total_value=Decimal("2700.00"),
+            installments=18,
+            installment_value=Decimal("150.00"),
+            intended_date=date(2026, 5, 6),
+            user_intent="work",
+        ),
+        today=date(2026, 5, 6),
+    )
+
+    may, june = snapshot.affordability_projection.months[:2]
+    assert may.expected_income == Decimal("30000.00")
+    assert may.free_cashflow_after_purchase == Decimal("-978.43")
+    assert june.fixed_outflows_total == Decimal("15000.00")
+    assert june.free_cashflow_after_purchase == Decimal("14850.00")
+    assert snapshot.affordability_projection.first_affordable_month == "2026-06"
+
+
+def test_materialize_affordability_prefers_profile_monthly_income(
+    integration_db_session: Session,
+):
+    UserIncomeHistoryRepository(integration_db_session).add(
+        telegram_user_id=42,
+        monthly_income=Decimal("30000.00"),
+        effective_date=date(2026, 5, 6),
+        income_source="user_declared",
+        now=datetime(2026, 5, 6, 12, 0, tzinfo=UTC),
+    )
+    integration_db_session.add(
+        FixedExpenseEntryModel(
+            id=str(uuid4()),
+            template_id=None,
+            reference_month="2026-05",
+            description="Maio pesado",
+            category="other",
+            due_date=date(2026, 5, 20),
+            value=Decimal("30828.43"),
+            paid=False,
+            paid_at=None,
+        )
+    )
+    integration_db_session.commit()
+
+    service = SnapshotService(integration_db_session)
+    snapshot = service.materialize(
+        telegram_user_id=42,
+        decision_request=DecisionRequest(
+            description="Notebook",
+            total_value=Decimal("17100.00"),
+            installments=18,
+            installment_value=Decimal("950.00"),
+            intended_date=date(2026, 5, 6),
+            user_intent="work",
+        ),
+        today=date(2026, 5, 6),
+    )
+
+    affordability = snapshot.affordability_projection
+    assert affordability.income_source == "declared:user_declared@2026-05-06"
+    assert affordability.income_months_considered == 0
+    assert affordability.months[0].expected_income == Decimal("30000.00")
+    assert affordability.months[0].free_cashflow_after_purchase == Decimal("-1778.43")
 
 
 def test_materialize_empty_db_does_not_raise(integration_db_session: Session):

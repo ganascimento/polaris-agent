@@ -10,46 +10,20 @@ from sqlalchemy.orm import Session
 from polaris.llm import structured_output, with_today
 from polaris.llm.factory import get_llm
 
-_SYSTEM_PROMPT = """You are a parser for a personal-finance spreadsheet of recurring
-monthly expenses.
+_SYSTEM_PROMPT = """Parse a free-form recurring-expense spreadsheet.
 
-The user uploaded a spreadsheet in free format. Extract every row that represents a recurring
-monthly obligation — anything the user pays month after month, EVEN IF the value varies between
-months. The downstream system will treat the value as a baseline and let the user override it
-per month.
+Extract rows the user pays month after month, even when value varies; value is a baseline.
+Include rent/condo/financing/loans/school, utilities, subscriptions, recurring card bills,
+recurring groceries/tolls, monthly taxes/accounting.
 
-Recurring obligations include (non-exhaustive):
-- Rent, condo fees, financing, loan installments, school fees
-- Utilities with variable bills: water, electricity, gas, internet, phone
-- Subscriptions: streaming, gym, SaaS, news
-- Recurring credit-card payment ("Cartão", "Fatura Nubank") — the monthly bill itself counts
-- Recurring purchases: groceries ("Mercado"), tolls ("Sem parar")
-- Monthly taxes / accounting fees ("Imposto", "Contabilidade")
+Each row:
+- description: short bill name
+- due_day: 1..31; if missing use 1, never skip only because due_day is absent
+- value: positive decimal from the sheet; for variable bills use representative baseline
 
-For each row extract:
-- description: short name (e.g. "Aluguel", "Internet", "Água", "Cartão Nubank")
-- due_day: integer 1..31 — day of month when the bill is due. If the spreadsheet has no due-day
-  column, use 1 as a placeholder (the user can correct via chat afterwards). Never skip a row
-  just because due_day is missing.
-- value: positive decimal — the value present in the spreadsheet. For variable bills, treat it
-  as a representative baseline; do not drop the row because the value fluctuates.
-
-Skip ONLY:
-- Header rows / column titles
-- Subtotal or total rows (cells containing 'total', 'subtotal')
-- Income rows (e.g. "Entrada de dinheiro", "Salário", "Receita") — these are inflows, not bills
-- Rows with empty description or non-positive value
-
-Tolerate:
-- Columns in any order
-- Headers in pt-BR or en-US (descricao/description/value/valor/vencimento/due_day etc.)
-- Spreadsheets with only two columns (description + value) — use due_day=1 default
-- Extra columns (ignore them)
-- Currency prefix in value (R$, $, USD)
-
-Return rows as a JSON array via the structured output. If no valid rows are found, return an
-empty array. Be inclusive: when in doubt whether a row is a recurring obligation, include it —
-the user can deactivate or correct it later. Better to over-include than to silently drop a bill.
+Skip only headers, total/subtotal rows, income rows, empty descriptions, non-positive values.
+Tolerate any column order, pt-BR/en-US headers, description+value only, extra columns, currency.
+If uncertain whether recurring, include it; user can disable/correct later. If none, rows=[].
 """
 
 

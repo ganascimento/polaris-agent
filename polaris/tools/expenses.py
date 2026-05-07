@@ -9,8 +9,12 @@ from polaris.db import engine as _engine_module
 from polaris.expenses.domain.exceptions import (
     AmbiguousEntryError,
     AmbiguousTemplateError,
+    EntryAlreadyPaidError,
+    EntryHasTemplateError,
     EntryNotFoundError,
+    EntryNotMaterializedError,
     InvalidTemplateError,
+    NoMatchingTemplateError,
     TemplateAlreadyDisabledError,
     TemplateNotFoundError,
 )
@@ -19,7 +23,9 @@ from polaris.tools._schemas.expenses import (
     AddExpenseTemplateInput,
     AddOneShotExpenseInput,
     CorrectTransactionCategoryInput,
+    DeleteOneShotExpenseInput,
     DisableExpenseTemplateInput,
+    FindEntriesByDescriptionInput,
     GetExpenseHistoryInput,
     GetSpendByCategoryInput,
     GetTransactionsInput,
@@ -33,8 +39,9 @@ from polaris.tools.envelope import Result, ResultCode
 from polaris.tools.registry import ToolContext, ToolGroup, register_group
 
 META_TOOL_DESCRIPTION = (
-    "expenses, fixed monthly bills (templates and entries), bank transactions, "
-    "spend by category, mark as paid, correct categorisation"
+    "expenses: fixed/one-off expenses, templates, monthly entries, payments, "
+    "bank transactions, spend by category, category corrections. Route add/pay/"
+    "delete/register/retroactive expense capability questions here."
 )
 
 
@@ -91,11 +98,6 @@ def _candidates_hint(candidates: list) -> str:
     return "; ".join(parts)
 
 
-# ---------------------------------------------------------------------------
-# Tool handlers
-# ---------------------------------------------------------------------------
-
-
 def _list_expenses(args: ListExpensesInput) -> Result:
     now = _now()
     ref = args.reference_month or now.strftime("%Y-%m")
@@ -108,28 +110,68 @@ def _list_expenses(args: ListExpensesInput) -> Result:
         try:
             service = ExpensesService(session)
             entries = service.list_entries(ref, paid=paid_filter, category=args.category)
-            # If we returned 0 entries and there are active templates, the user
-            # probably wanted the master list. Surface that to the LLM so it can
-            # rephrase or call list_expense_templates.
+            # Compute month-wide totals independently of the filter so the LLM
+            # always sees the full picture (avoids hallucinated "everything is
+            # paid" when the call happened to use unpaid_only=False with no
+            # outflows imported, etc.). Category filter is preserved when set,
+            # since a category-scoped question expects category-scoped totals.
+            all_entries = service.list_entries(ref, paid=None, category=args.category)
             template_count = (
-                len(service.list_templates(include_inactive=False)) if not entries else 0
+                len(service.list_templates(include_inactive=False)) if not all_entries else 0
             )
             session.commit()
         except Exception:
             session.rollback()
             raise
+    paid_entries = [e for e in all_entries if e.paid]
+    unpaid_entries = [e for e in all_entries if not e.paid]
+    total_paid = sum((e.value for e in paid_entries), Decimal("0"))
+    total_unpaid = sum((e.value for e in unpaid_entries), Decimal("0"))
     payload: dict = {
         "reference_month": ref,
         "entries": [_entry_to_dict(e) for e in entries],
         "total_count": len(entries),
+        "month_totals": {
+            "paid_count": len(paid_entries),
+            "unpaid_count": len(unpaid_entries),
+            "total_count": len(all_entries),
+            "total_paid_value": str(total_paid),
+            "total_unpaid_value": str(total_unpaid),
+            "total_value": str(total_paid + total_unpaid),
+        },
     }
-    if not entries and template_count > 0:
+    if not all_entries and template_count > 0:
         payload["hint"] = (
             f"no entries materialised for {ref} yet, but {template_count} active "
             f"template(s) exist. If the user asked for the master list of recurring "
             f"obligations, call list_expense_templates instead."
         )
     return Result.from_ok(payload)
+
+
+def _resolve_failure(exc: EntryNotFoundError) -> Result:
+    """Map _resolve_open_entry failures to envelope results with friendly hints
+    that tell the orchestrator (and the user) what to do next."""
+    if isinstance(exc, EntryNotMaterializedError):
+        return Result.from_fail(
+            ResultCode.not_found,
+            str(exc),
+            retry_hint=(
+                f"the active template {exc.description!r} has no entry for "
+                f"{exc.reference_month}; ask the user whether to materialise "
+                f"the month before retrying"
+            ),
+        )
+    if isinstance(exc, NoMatchingTemplateError):
+        return Result.from_fail(
+            ResultCode.not_found,
+            str(exc),
+            retry_hint=(
+                f"no active fixed expense template matches {exc.description!r}; "
+                f"ask the user to confirm the description or register the expense"
+            ),
+        )
+    return Result.from_fail(ResultCode.not_found, str(exc))
 
 
 def _mark_expense_paid(args: MarkExpensePaidInput) -> Result:
@@ -144,9 +186,16 @@ def _mark_expense_paid(args: MarkExpensePaidInput) -> Result:
                     reference_month=args.reference_month,
                     now=now,
                 )
+            except EntryAlreadyPaidError as exc:
+                session.rollback()
+                return Result.from_fail(
+                    ResultCode.invalid_args,
+                    str(exc),
+                    retry_hint="entry already paid; no action needed",
+                )
             except EntryNotFoundError as exc:
                 session.rollback()
-                return Result.from_fail(ResultCode.not_found, str(exc))
+                return _resolve_failure(exc)
             except AmbiguousEntryError as exc:
                 session.rollback()
                 return Result.from_fail(
@@ -181,9 +230,16 @@ def _update_expense_value(args: UpdateExpenseValueInput) -> Result:
                     new_value=args.new_value,
                     now=now,
                 )
+            except EntryAlreadyPaidError as exc:
+                session.rollback()
+                return Result.from_fail(
+                    ResultCode.invalid_args,
+                    str(exc),
+                    retry_hint="entry already paid; cannot update its value",
+                )
             except EntryNotFoundError as exc:
                 session.rollback()
-                return Result.from_fail(ResultCode.not_found, str(exc))
+                return _resolve_failure(exc)
             except AmbiguousEntryError as exc:
                 session.rollback()
                 return Result.from_fail(
@@ -298,7 +354,7 @@ def _disable_expense_template(args: DisableExpenseTemplateInput) -> Result:
         try:
             service = ExpensesService(session)
             try:
-                template = service.disable_template(
+                template, deleted_entries = service.disable_template(
                     template_id=args.template_id,
                     description=args.description,
                     confirmed=True,
@@ -315,7 +371,83 @@ def _disable_expense_template(args: DisableExpenseTemplateInput) -> Result:
             session.rollback()
             raise
     return Result.from_ok(
-        {"template_id": template.id, "description": template.description, "active": False}
+        {
+            "template_id": template.id,
+            "description": template.description,
+            "active": False,
+            "deleted_unpaid_entries": deleted_entries,
+        }
+    )
+
+
+def _delete_one_shot_expense(args: DeleteOneShotExpenseInput) -> Result:
+    now = _now()
+    with _engine_module.get_session() as session:
+        try:
+            service = ExpensesService(session)
+            try:
+                deleted = service.delete_one_shot_entry(
+                    entry_id=args.entry_id,
+                    description=args.description,
+                    reference_month=args.reference_month,
+                    now=now,
+                )
+            except EntryHasTemplateError as exc:
+                session.rollback()
+                return Result.from_fail(
+                    ResultCode.invalid_args,
+                    str(exc),
+                    retry_hint=(
+                        "this entry was materialised from a fixed-expense template; "
+                        "call disable_expense_template instead so future months don't "
+                        "recreate it"
+                    ),
+                )
+            except EntryNotFoundError as exc:
+                session.rollback()
+                return _resolve_failure(exc)
+            except AmbiguousEntryError as exc:
+                session.rollback()
+                return Result.from_fail(
+                    ResultCode.invalid_args,
+                    f"multiple entries match: {len(exc.candidates)}",
+                    retry_hint=f"candidates: {_candidates_hint(exc.candidates)}",
+                )
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+    return Result.from_ok(_entry_to_dict(deleted))
+
+
+def _find_entries_by_description(args: FindEntriesByDescriptionInput) -> Result:
+    now = _now()
+    with _engine_module.get_session() as session:
+        try:
+            service = ExpensesService(session)
+            entries = service.find_entries_by_description(
+                description=args.description,
+                months_back=args.months_back,
+                now=now,
+            )
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+    total_value = sum((e.value for e in entries), Decimal("0"))
+    paid_value = sum((e.value for e in entries if e.paid), Decimal("0"))
+    return Result.from_ok(
+        {
+            "description_query": args.description,
+            "months_back": args.months_back,
+            "entries": [_entry_to_dict(e) for e in entries],
+            "total_count": len(entries),
+            "totals": {
+                "total_value": str(total_value),
+                "total_paid_value": str(paid_value),
+                "total_unpaid_value": str(total_value - paid_value),
+            },
+        }
     )
 
 
@@ -473,11 +605,6 @@ def _correct_transaction_category(args: CorrectTransactionCategoryInput) -> Resu
     return Result.from_ok(payload)
 
 
-# ---------------------------------------------------------------------------
-# ValidationError wrappers — defensive layer on top of LangChain's StructuredTool
-# ---------------------------------------------------------------------------
-
-
 def _wrap(handler, model, name: str):
     def _wrapped(**kwargs) -> Result:
         try:
@@ -500,14 +627,10 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     (
         "list_expenses",
         (
-            "List materialised fixed_expense_entry rows for a single reference month "
-            "(defaults to current). One row per active template per month, generated "
-            "by the monthly job. Filters: paid_only, unpaid_only, category. "
-            "Use this when the user asks about a SPECIFIC MONTH's bills "
-            "(\"o que vence esse mês?\", \"o que falta pagar em maio?\"). "
-            "If the user asks for the master list of recurring obligations they "
-            "configured (\"meus gastos fixos\", \"minha lista de contas mensais\"), "
-            "use list_expense_templates instead."
+            "List materialized fixed_expense_entry rows for one month (default current). "
+            "Use for month bills/due/paid/unpaid questions. Filters: paid_only, "
+            "unpaid_only, category. Includes `month_totals`; use it for totals. "
+            "For the recurring master list, use list_expense_templates."
         ),
         _list_expenses,
         ListExpensesInput,
@@ -515,11 +638,34 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     (
         "mark_expense_paid",
         (
-            "Mark a fixed expense entry as paid by entry_id, or by description "
-            "(matched against open entries in the reference month)."
+            "Mark a fixed expense entry paid by entry_id or description+month. "
+            "Triggers: 'paguei', 'já paguei', 'foi pago'. Does not delete; for "
+            "'remove/exclua/apaga' use delete_one_shot_expense instead."
         ),
         _mark_expense_paid,
         MarkExpensePaidInput,
+    ),
+    (
+        "delete_one_shot_expense",
+        (
+            "Hard-delete a one-off fixed_expense_entry (template_id=null). "
+            "Use for remove/exclua/apaga/delete. Refuses templated entries; "
+            "disable_expense_template handles those. Accepts entry_id or description+month."
+        ),
+        _delete_one_shot_expense,
+        DeleteOneShotExpenseInput,
+    ),
+    (
+        "find_entries_by_description",
+        (
+            "Search fixed_expense_entry rows over N months by description "
+            "(accent/case-insensitive substring). Triggers: 'quais gastos com X "
+            "tenho?', 'me lista os pagamentos de Y', 'mostra os Z que registrei'. "
+            "Returns paid/unpaid, templated/one-off entries plus totals. Default "
+            "months_back=12, max 60."
+        ),
+        _find_entries_by_description,
+        FindEntriesByDescriptionInput,
     ),
     (
         "update_expense_value",
@@ -556,20 +702,20 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     ),
     (
         "add_one_shot_expense",
-        ("Create a one-off fixed_expense_entry without a template (template_id=null)."),
+        (
+            "Create one-off fixed_expense_entry (template_id=null). due_date may "
+            "be past/present/future; past dates cover retroactive expenses. "
+            "reference_month is derived from due_date."
+        ),
         _add_one_shot_expense,
         AddOneShotExpenseInput,
     ),
     (
         "list_expense_templates",
         (
-            "List the MASTER LIST of recurring fixed expenses the user has "
-            "configured (fixed_expense_template — \"meus gastos fixos\", "
-            "\"minha lista de contas mensais\", \"contas que pago todo mês\"). "
-            "Returns the durable templates, not the per-month entries — use "
-            "list_expenses if the user asked about a specific month. "
-            "Active only by default; pass include_inactive=true to also see "
-            "disabled ones."
+            "List recurring fixed-expense templates, i.e. the durable master list "
+            "(not per-month entries). Active only by default; include_inactive=true "
+            "also returns disabled templates. For a specific month, use list_expenses."
         ),
         _list_expense_templates,
         ListExpenseTemplatesInput,
@@ -601,11 +747,9 @@ _TOOL_DEFS: list[tuple[str, str, callable, type]] = [
     (
         "correct_transaction_category",
         (
-            "Update the category of a transaction record. source_type chooses "
-            "between bank_transaction, credit_card_invoice_line (resolves to "
-            "credit_card_purchase), or fixed_expense_entry (optionally "
-            "propagates to template + future entries). Always feeds the "
-            "user_correction cache."
+            "Correct a record category. source_type: bank_transaction, "
+            "credit_card_invoice_line (updates purchase), or fixed_expense_entry "
+            "(optionally propagates to template/future entries). Updates user_correction cache."
         ),
         _correct_transaction_category,
         CorrectTransactionCategoryInput,

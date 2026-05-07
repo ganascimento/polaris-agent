@@ -39,9 +39,6 @@ def log_sink():
         logger.remove(sink_id)
 
 
-# ---------------------------------------------------------------------------
-# `t()` resolves catalogue values for both locales
-# ---------------------------------------------------------------------------
 
 
 def test_t_resolves_category_pt_br():
@@ -52,9 +49,6 @@ def test_t_resolves_category_en_us():
     assert t("category.housing", locale="en-US") == "Housing"
 
 
-# ---------------------------------------------------------------------------
-# Placeholder substitution and graceful failures
-# ---------------------------------------------------------------------------
 
 
 def test_t_substitutes_named_placeholders():
@@ -89,9 +83,6 @@ def test_t_returns_string_when_param_missing(log_sink):
     assert "WARNING" in output
 
 
-# ---------------------------------------------------------------------------
-# `t()` falls back to LocaleConfigService.current_static() when locale=None
-# ---------------------------------------------------------------------------
 
 
 def test_t_uses_current_locale_when_locale_arg_omitted():
@@ -102,9 +93,6 @@ def test_t_uses_current_locale_when_locale_arg_omitted():
         assert t("category.housing") == "Moradia"
 
 
-# ---------------------------------------------------------------------------
-# Catalog cache: each locale's JSON is loaded from disk exactly once
-# ---------------------------------------------------------------------------
 
 
 def test_catalog_cache_loads_once_per_locale():
@@ -121,9 +109,6 @@ def test_catalog_cache_loads_once_per_locale():
     assert "pt-BR" in cache_after_first
 
 
-# ---------------------------------------------------------------------------
-# Catalogue invariants (locale parity, taxonomy coverage, orchestrator keys)
-# ---------------------------------------------------------------------------
 
 
 def _read_catalogue(locale: str) -> dict[str, str]:
@@ -167,9 +152,6 @@ def test_pt_br_has_orchestrator_messages():
     assert missing_en == set(), f"en-US missing keys: {sorted(missing_en)}"
 
 
-# ---------------------------------------------------------------------------
-# Sanity checks on module-level constants
-# ---------------------------------------------------------------------------
 
 
 def test_supported_locales_constant_is_frozen_set_with_two_entries():

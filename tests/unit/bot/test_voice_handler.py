@@ -150,10 +150,10 @@ async def test_handle_voice_low_confidence_persists_state_and_asks_confirmation(
     fake_session.rollback = MagicMock()
 
     class _Ctx:
-        def __enter__(self_inner):
+        def __enter__(self):
             return fake_session
 
-        def __exit__(self_inner, *exc):
+        def __exit__(self, *exc):
             return False
 
     mocker.patch(

@@ -44,9 +44,6 @@ def _clear_settings_cache():
     get_settings.cache_clear()
 
 
-# ---------------------------------------------------------------------------
-# Resolution of k
-# ---------------------------------------------------------------------------
 
 
 def test_few_shot_classifier_uses_default_k_from_settings(integration_db_session):
@@ -106,9 +103,6 @@ def test_few_shot_classifier_settings_env_override(integration_db_session, monke
     assert wrapper.k == 3
 
 
-# ---------------------------------------------------------------------------
-# Behavior
-# ---------------------------------------------------------------------------
 
 
 def test_few_shot_classifier_passes_examples_to_inner(integration_db_session):

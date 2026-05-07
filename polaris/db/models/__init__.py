@@ -17,6 +17,7 @@ from polaris.db.models.locale_config import LocaleConfigModel
 from polaris.db.models.long_term_commitment import LongTermCommitmentModel
 from polaris.db.models.market_rate import MarketRateModel
 from polaris.db.models.transaction_category_cache import TransactionCategoryCacheModel
+from polaris.db.models.user_income_history import UserIncomeHistoryModel
 
 __all__ = [
     "AlertConfigModel",
@@ -38,4 +39,5 @@ __all__ = [
     "LongTermCommitmentModel",
     "MarketRateModel",
     "TransactionCategoryCacheModel",
+    "UserIncomeHistoryModel",
 ]

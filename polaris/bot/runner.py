@@ -7,7 +7,15 @@ from polaris.config import get_settings
 
 def _build_application() -> Application:
     settings = get_settings()
-    return ApplicationBuilder().token(settings.telegram_bot_token).build()
+    return (
+        ApplicationBuilder()
+        .token(settings.telegram_bot_token)
+        .read_timeout(90)
+        .write_timeout(90)
+        .connect_timeout(10)
+        .pool_timeout(10)
+        .build()
+    )
 
 
 def run_bot() -> None:

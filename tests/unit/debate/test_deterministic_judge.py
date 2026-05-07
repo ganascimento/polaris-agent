@@ -100,7 +100,6 @@ def _snapshot_with_critical_caveat() -> Snapshot:
     return replace(snap, data_quality=new_dq)
 
 
-# ---- Schema ----
 
 
 def test_verdict_is_frozen_dataclass():
@@ -140,7 +139,6 @@ def test_data_cited_alphabetical_unique():
     assert v.data_cited == ("alpha", "monkey", "zebra")
 
 
-# ---- Filter data_used empty ----
 
 
 def test_message_without_data_used_is_dropped():
@@ -161,7 +159,6 @@ def test_no_messages_returns_no_recommendation_low_confidence():
     assert v.weights_applied == ()
 
 
-# ---- Signals and weights ----
 
 
 def test_low_balance_boosts_conservative_weight():
@@ -257,7 +254,6 @@ def test_weights_sum_to_one():
     assert abs(total - Decimal("1")) < Decimal("0.01")
 
 
-# ---- Conditional resolution ----
 
 
 def test_conditional_with_reserve_substring_resolved_when_reserve_active():
@@ -292,7 +288,6 @@ def test_conditional_unrecognized_becomes_unresolved_caveat():
     assert any(c.kind == "unresolved_conditional" for c in v.caveats)
 
 
-# ---- Recommendation ----
 
 
 def test_all_three_favorable_returns_proceed():
@@ -306,6 +301,153 @@ def test_all_three_favorable_returns_proceed():
         ),
     )
     assert v.recommendation is Recommendation.proceed
+
+
+def test_cashflow_deficit_after_purchase_overrides_favorable_agents():
+    judge = DeterministicJudge()
+    snap = make_snapshot(
+        decision_request=make_decision_request(
+            total_value=Decimal("2700.00"),
+            installments=18,
+            installment_value=Decimal("150.00"),
+        ),
+        cashflow_input=make_cashflow_input(current_balance=Decimal("100000.00")),
+    )
+    months = tuple(
+        replace(m, projected_balance_end=Decimal("-828.43"), fixed_outflows=Decimal("30828.43"))
+        for m in snap.cashflow_projection.months
+    )
+    affordability_months = tuple(
+        replace(
+            m,
+            fixed_outflows_total=Decimal("30828.43"),
+            free_cashflow_before_purchase=Decimal("-828.43"),
+            free_cashflow_after_purchase=Decimal("-978.43"),
+            projected_balance_before_purchase=Decimal("-828.43"),
+            projected_balance_after_purchase=Decimal("-978.43"),
+        )
+        for m in snap.affordability_projection.months
+    )
+    snap = replace(
+        snap,
+        cashflow_projection=replace(snap.cashflow_projection, months=months),
+        affordability_projection=replace(
+            snap.affordability_projection,
+            months=affordability_months,
+            first_affordable_month=None,
+        ),
+    )
+
+    v = judge.synthesize(
+        snapshot=snap,
+        r1_messages=(
+            _msg(AgentName.conservative, stance=Stance.favorable),
+            _msg(AgentName.investments, stance=Stance.favorable),
+            _msg(AgentName.quality_of_life, stance=Stance.favorable),
+        ),
+    )
+
+    assert v.recommendation is Recommendation.reject
+    assert "cashflow_projection" in v.data_cited
+    assert any(c.kind == "cashflow_guard" for c in v.caveats)
+
+
+def test_purchase_installment_that_creates_deficit_is_rejected():
+    judge = DeterministicJudge()
+    snap = make_snapshot(
+        decision_request=make_decision_request(
+            total_value=Decimal("2700.00"),
+            installments=18,
+            installment_value=Decimal("150.00"),
+        ),
+        cashflow_input=make_cashflow_input(current_balance=Decimal("100000.00")),
+    )
+    months = tuple(
+        replace(m, projected_balance_end=Decimal("100.00"), fixed_outflows=Decimal("30000.00"))
+        for m in snap.cashflow_projection.months
+    )
+    affordability_months = tuple(
+        replace(
+            m,
+            fixed_outflows_total=Decimal("7900.00"),
+            free_cashflow_before_purchase=Decimal("100.00"),
+            free_cashflow_after_purchase=Decimal("-50.00"),
+            projected_balance_before_purchase=Decimal("100.00"),
+            projected_balance_after_purchase=Decimal("-50.00"),
+        )
+        for m in snap.affordability_projection.months
+    )
+    snap = replace(
+        snap,
+        cashflow_projection=replace(snap.cashflow_projection, months=months),
+        affordability_projection=replace(
+            snap.affordability_projection,
+            months=affordability_months,
+            first_affordable_month=None,
+        ),
+    )
+
+    v = judge.synthesize(
+        snapshot=snap,
+        r1_messages=(
+            _msg(AgentName.conservative, stance=Stance.favorable),
+            _msg(AgentName.investments, stance=Stance.favorable),
+            _msg(AgentName.quality_of_life, stance=Stance.favorable),
+        ),
+    )
+
+    assert v.recommendation is Recommendation.reject
+
+
+def test_cashflow_deficit_now_but_affordable_next_month_recommends_waiting():
+    judge = DeterministicJudge()
+    snap = make_snapshot(
+        decision_request=make_decision_request(
+            total_value=Decimal("2700.00"),
+            installments=18,
+            installment_value=Decimal("150.00"),
+        ),
+        cashflow_input=make_cashflow_input(current_balance=Decimal("100000.00")),
+    )
+    months = list(snap.affordability_projection.months)
+    months[0] = replace(
+        months[0],
+        expected_income=Decimal("30000.00"),
+        fixed_outflows_total=Decimal("30828.43"),
+        free_cashflow_before_purchase=Decimal("-828.43"),
+        free_cashflow_after_purchase=Decimal("-978.43"),
+        projected_balance_before_purchase=Decimal("-828.43"),
+        projected_balance_after_purchase=Decimal("-978.43"),
+    )
+    months[1] = replace(
+        months[1],
+        expected_income=Decimal("30000.00"),
+        fixed_outflows_total=Decimal("15000.00"),
+        free_cashflow_before_purchase=Decimal("15000.00"),
+        free_cashflow_after_purchase=Decimal("14850.00"),
+        projected_balance_before_purchase=Decimal("14850.00"),
+        projected_balance_after_purchase=Decimal("14700.00"),
+    )
+    snap = replace(
+        snap,
+        affordability_projection=replace(
+            snap.affordability_projection,
+            months=tuple(months),
+            first_affordable_month=months[1].reference_month,
+        ),
+    )
+
+    v = judge.synthesize(
+        snapshot=snap,
+        r1_messages=(
+            _msg(AgentName.conservative, stance=Stance.favorable),
+            _msg(AgentName.investments, stance=Stance.favorable),
+            _msg(AgentName.quality_of_life, stance=Stance.favorable),
+        ),
+    )
+
+    assert v.recommendation is Recommendation.proceed_with_conditions
+    assert any("first_affordable_month=2026-06" in c.detail for c in v.caveats)
 
 
 def test_all_three_against_returns_reject():
@@ -343,7 +485,6 @@ def test_split_returns_proceed_with_conditions_when_tie():
     }
 
 
-# ---- Confidence ----
 
 
 def test_single_message_returns_low_confidence():
@@ -369,6 +510,91 @@ def test_critical_caveat_caps_confidence_at_medium():
     assert v.confidence is not Confidence.high
 
 
+def test_emergency_reserve_caveat_does_not_cap_confidence():
+    """Regression: while emergency_reserve is a stub feature, an
+    'emergency_reserve' caveat must not be treated as critical or every verdict
+    in production caps at medium for nothing."""
+    judge = DeterministicJudge()
+    snap = make_snapshot(cashflow_input=make_cashflow_input(current_balance=Decimal("100000.00")))
+    new_dq = DataQuality(
+        caveats=(DataQualityCaveat(field="emergency_reserve", reason="missing_data"),),
+        months_of_history=snap.data_quality.months_of_history,
+        has_emergency_reserve_data=False,
+        has_market_rates=snap.data_quality.has_market_rates,
+        has_spending_patterns_data=snap.data_quality.has_spending_patterns_data,
+    )
+    snap = replace(snap, data_quality=new_dq)
+    v = judge.synthesize(
+        snapshot=snap,
+        r1_messages=(
+            _msg(AgentName.conservative, stance=Stance.favorable),
+            _msg(AgentName.investments, stance=Stance.favorable),
+            _msg(AgentName.quality_of_life, stance=Stance.favorable),
+        ),
+    )
+    assert v.confidence is Confidence.high
+
+
+def test_low_personal_does_not_boost_qol_when_spending_patterns_data_missing():
+    """Regression: with spending_patterns stubbed (personal_30d=0), low_personal
+    would otherwise boost quality_of_life in every debate. The signal must
+    require the data-source flag to be true."""
+    judge = DeterministicJudge()
+    snap = _snapshot_low_personal()
+    snap = replace(
+        snap,
+        data_quality=replace(snap.data_quality, has_spending_patterns_data=False),
+    )
+    v = judge.synthesize(
+        snapshot=snap,
+        r1_messages=(
+            _msg(AgentName.conservative, stance=Stance.favorable),
+            _msg(AgentName.investments, stance=Stance.favorable),
+            _msg(AgentName.quality_of_life, stance=Stance.favorable),
+        ),
+    )
+    qol_weight = next(w for w in v.weights_applied if w.agent is AgentName.quality_of_life)
+    assert qol_weight.reason != "low_personal_active"
+
+
+def test_cashflow_deficit_signal_trips_when_only_month_two_breaks():
+    """Regression: the slice [:3] used to be applied but only month[0] was read.
+    A deficit at month 2 must now also trip the guard."""
+    judge = DeterministicJudge()
+    snap = make_snapshot(
+        decision_request=make_decision_request(
+            total_value=Decimal("2700.00"),
+            installments=18,
+            installment_value=Decimal("150.00"),
+        ),
+        cashflow_input=make_cashflow_input(current_balance=Decimal("100000.00")),
+    )
+    months = list(snap.affordability_projection.months)
+    months[1] = replace(
+        months[1],
+        free_cashflow_after_purchase=Decimal("-200.00"),
+        projected_balance_after_purchase=Decimal("-50.00"),
+    )
+    snap = replace(
+        snap,
+        affordability_projection=replace(
+            snap.affordability_projection,
+            months=tuple(months),
+            first_affordable_month=None,
+        ),
+    )
+    v = judge.synthesize(
+        snapshot=snap,
+        r1_messages=(
+            _msg(AgentName.conservative, stance=Stance.favorable),
+            _msg(AgentName.investments, stance=Stance.favorable),
+            _msg(AgentName.quality_of_life, stance=Stance.favorable),
+        ),
+    )
+    assert v.recommendation is Recommendation.reject
+    assert any(c.kind == "cashflow_guard" for c in v.caveats)
+
+
 def test_high_confidence_when_consensus_no_caveats():
     judge = DeterministicJudge()
     # Avoid low_balance signal
@@ -385,7 +611,6 @@ def test_high_confidence_when_consensus_no_caveats():
     assert v.confidence in {Confidence.medium, Confidence.high}
 
 
-# ---- Caveats ----
 
 
 def test_data_quality_critical_caveat_forwarded():
@@ -448,7 +673,6 @@ def test_pending_refute_after_r2_generates_caveat():
     assert any(c.kind == "pending_refute_after_r2" for c in v.caveats)
 
 
-# ---- Thresholds parametrizable ----
 
 
 def test_thresholds_parametrizable_changes_signal():

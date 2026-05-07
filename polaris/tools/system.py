@@ -26,7 +26,10 @@ from polaris.tools._schemas.system import (
 from polaris.tools.envelope import Result, ResultCode
 from polaris.tools.registry import ToolContext, ToolGroup, register_group
 
-META_TOOL_DESCRIPTION = "locale, LLM config, market rates, system status, costs"
+META_TOOL_DESCRIPTION = (
+    "system/platform only: locale, LLM config/spend, market rates, status. "
+    "Do not route domain capability questions here; use the domain group."
+)
 
 
 def _known_keys_hint() -> str:
@@ -216,38 +219,28 @@ _TOOL_DEFS: list[tuple[str, str, Callable, type[BaseModel]]] = [
     ),
     (
         "get_llm_config",
-        (
-            "Return the active LLM provider and model. The api_key is never "
-            "exposed; only api_key_status ('set' or 'missing')."
-        ),
+        ("Return active LLM provider/model and api_key_status only; never expose api_key."),
         _get_llm_config,
         GetLlmConfigInput,
     ),
     (
         "get_llm_stats",
         (
-            "Aggregate LLM usage and cost for a month. Default: current month. "
-            "Optional reference_month=YYYY-MM. Includes per-role and per-model "
-            "breakdown plus monthly budget snapshot."
+            "Aggregate monthly LLM usage/cost. Optional reference_month=YYYY-MM. "
+            "Includes role/model breakdown and budget snapshot."
         ),
         _get_llm_stats,
         GetLlmStatsInput,
     ),
     (
         "get_market_rates",
-        (
-            "List all market rates (CDI, Selic, inflation, user benchmark) "
-            "with values, units, and last update."
-        ),
+        ("List market rates (CDI, Selic, inflation, user benchmark) with values/units/date."),
         _get_market_rates,
         GetMarketRatesInput,
     ),
     (
         "update_market_rate",
-        (
-            "Update a single market rate by key (e.g., 'cdi_yearly'). "
-            "Value must be positive. Used by the Investments agent in debate."
-        ),
+        ("Update one market rate by key, e.g. cdi_yearly. Value must be positive."),
         _update_market_rate,
         UpdateMarketRateInput,
     ),

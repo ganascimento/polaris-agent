@@ -157,9 +157,9 @@ def test_visibility_includes_r1_r2_and_r3_partial():
         assert fake.calls[0].r1_messages == r1
         assert fake.calls[0].r2_messages == r2
         assert fake.calls[0].round == 3
-    assert len(by_name[AgentName.conservative].calls[0].r2_partial_in_round) == 0
-    assert len(by_name[AgentName.quality_of_life].calls[0].r2_partial_in_round) == 1
-    assert len(by_name[AgentName.investments].calls[0].r2_partial_in_round) == 2
+    assert len(by_name[AgentName.conservative].calls[0].partial_in_round) == 0
+    assert len(by_name[AgentName.quality_of_life].calls[0].partial_in_round) == 1
+    assert len(by_name[AgentName.investments].calls[0].partial_in_round) == 2
 
 
 def test_runs_in_fixed_order_when_triggered():
@@ -299,7 +299,6 @@ def test_no_retry_on_failure():
     assert len(fake.calls) == 1
 
 
-# ---- DebateService.run_round_3 ----
 
 
 def _create_debate_with_r1_r2(session: Session, *, r2_triggers: bool) -> str:

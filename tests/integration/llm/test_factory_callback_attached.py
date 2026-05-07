@@ -54,3 +54,29 @@ def test_get_llm_metadata_includes_provider_and_model(integration_db_session):
     assert md.get("function_role") == "orchestrator"
     assert md.get("provider") == "anthropic"
     assert md.get("model") == "claude-sonnet-4-6"
+
+
+def test_callbacks_and_metadata_survive_bind_tools(integration_db_session):
+    """Regression: `.with_config(...)` was being silently dropped by `bind_tools`,
+    leaving the orchestrator without the budget gate or usage recording. Wiring
+    must live on the chat-model constructor so the inner bound model retains it."""
+    from langchain_core.tools import tool
+
+    _persist(integration_db_session, LLMProvider.anthropic, "claude-sonnet-4-6", "sk-ant-bt")
+
+    @tool
+    def _dummy(x: str) -> str:
+        """noop"""
+        return x
+
+    chat = get_llm("orchestrator", session=integration_db_session)
+    bound = chat.bind_tools([_dummy])
+
+    inner = getattr(bound, "bound", bound)
+    cbs = list(getattr(inner, "callbacks", None) or [])
+    md = dict(getattr(inner, "metadata", None) or {})
+
+    assert any(isinstance(c, UsageCallbackHandler) for c in cbs)
+    assert md.get("function_role") == "orchestrator"
+    assert md.get("provider") == "anthropic"
+    assert md.get("model") == "claude-sonnet-4-6"

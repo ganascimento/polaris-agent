@@ -37,9 +37,6 @@ def _stub_inner(result: ClassificationResult) -> MagicMock:
     return inner
 
 
-# ---------------------------------------------------------------------------
-# Cache hit cases
-# ---------------------------------------------------------------------------
 
 
 def test_cached_classify_hit_llm_skips_inner(integration_db_session):
@@ -90,9 +87,6 @@ def test_cached_classify_hit_increments_hit_count(integration_db_session):
     assert row.hit_count == 6
 
 
-# ---------------------------------------------------------------------------
-# Miss + LLM
-# ---------------------------------------------------------------------------
 
 
 def test_cached_classify_miss_calls_inner_and_persists(integration_db_session):
@@ -164,9 +158,6 @@ def test_cached_classify_passes_few_shot_to_inner(integration_db_session):
     assert kwargs.get("few_shot") == examples
 
 
-# ---------------------------------------------------------------------------
-# Errors propagate
-# ---------------------------------------------------------------------------
 
 
 def test_cached_classify_propagates_budget_exceeded(integration_db_session):

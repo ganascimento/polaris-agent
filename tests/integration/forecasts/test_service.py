@@ -177,9 +177,6 @@ def _add_purchase(
     return pid
 
 
-# ---------------------------------------------------------------------------
-# forecast_month_close
-# ---------------------------------------------------------------------------
 
 
 def test_forecast_month_close_uses_bank_transaction_sum(
@@ -282,9 +279,6 @@ def test_forecast_month_close_skips_paid_entries(
     assert out.outflows_remaining == Decimal("0")
 
 
-# ---------------------------------------------------------------------------
-# forecast_card_freed
-# ---------------------------------------------------------------------------
 
 
 def test_forecast_card_freed_aggregates_by_month(
@@ -329,9 +323,6 @@ def test_forecast_card_freed_zero_when_no_active(
     assert out.total_freed == Decimal("0")
 
 
-# ---------------------------------------------------------------------------
-# get_active_commitments
-# ---------------------------------------------------------------------------
 
 
 def test_get_active_commitments_filters_by_template_active(
@@ -402,9 +393,6 @@ def test_get_active_commitments_filters_by_template_active(
     assert "Outro" not in descs
 
 
-# ---------------------------------------------------------------------------
-# compare_months
-# ---------------------------------------------------------------------------
 
 
 def test_compare_months_3_months(integration_db_session: Session, ingestion_id: str) -> None:
@@ -425,9 +413,6 @@ def test_compare_months_3_months(integration_db_session: Session, ingestion_id: 
     assert out.deltas["2026-04_vs_2026-03"].total_delta == Decimal("500")
 
 
-# ---------------------------------------------------------------------------
-# detect_patterns
-# ---------------------------------------------------------------------------
 
 
 def test_detect_patterns_category_above_average(

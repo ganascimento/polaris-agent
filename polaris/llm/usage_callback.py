@@ -26,8 +26,8 @@ class UsageCallbackHandler(BaseCallbackHandler):
 
     def on_llm_start(
         self,
-        serialized: dict[str, Any],
-        prompts: list[str],
+        _serialized: dict[str, Any],
+        _prompts: list[str],
         *,
         run_id: UUID,
         metadata: dict[str, Any] | None = None,
@@ -37,15 +37,13 @@ class UsageCallbackHandler(BaseCallbackHandler):
 
     def on_chat_model_start(
         self,
-        serialized: dict[str, Any],
+        _serialized: dict[str, Any],
         messages: list[Any],
         *,
         run_id: UUID,
         metadata: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> None:
-        # Chat models (ChatOpenAI/ChatAnthropic/ChatGoogleGenerativeAI) dispatch
-        # this hook instead of `on_llm_start`. The end hook is shared.
         self._record_start(run_id, metadata)
 
     def _record_start(self, run_id: UUID, metadata: dict[str, Any] | None) -> None:

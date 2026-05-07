@@ -5,7 +5,8 @@ import dataclasses
 from polaris.debate.domain.agent_message import AgentMessage, Confidence
 from polaris.debate.domain.snapshot import DataQuality
 
-_CRITICAL_FIELDS: frozenset[str] = frozenset({"cashflow_projection", "emergency_reserve"})
+# See judge.py:_CRITICAL_CAVEAT_FIELDS — keep these two sets in sync.
+_CRITICAL_FIELDS: frozenset[str] = frozenset({"cashflow_projection"})
 
 
 def apply_data_quality_guard(message: AgentMessage, data_quality: DataQuality) -> AgentMessage:

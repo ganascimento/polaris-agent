@@ -12,8 +12,12 @@ from polaris.expenses._embeddings import Embedder, HashingEmbedder
 from polaris.expenses.domain.bank_transaction import BankTransaction
 from polaris.expenses.domain.exceptions import (
     AmbiguousEntryError,
+    EntryAlreadyPaidError,
+    EntryHasTemplateError,
     EntryNotFoundError,
+    EntryNotMaterializedError,
     InvalidTemplateError,
+    NoMatchingTemplateError,
     TemplateAlreadyDisabledError,
     TemplateNotFoundError,
 )
@@ -168,6 +172,10 @@ class ExpensesService:
                     len(d.candidates),
                     d.similarity_score,
                 )
+
+        if result.created:
+            current_month = effective_now.strftime("%Y-%m")
+            self.materialize_month(current_month, now=effective_now)
 
         return result
 
@@ -360,11 +368,20 @@ class ExpensesService:
             return entry
         assert description is not None
         candidates = entry_repo.find_open_by_description(description, reference_month)
-        if not candidates:
-            raise EntryNotFoundError(f"no open entry matching {description!r} in {reference_month}")
-        if len(candidates) > 1:
-            raise AmbiguousEntryError(candidates)
-        return candidates[0]
+        if candidates:
+            if len(candidates) > 1:
+                raise AmbiguousEntryError(candidates)
+            return candidates[0]
+
+        in_month = entry_repo.find_in_month_by_description(description, reference_month)
+        if in_month and all(e.paid for e in in_month):
+            raise EntryAlreadyPaidError(
+                f"entry matching {description!r} in {reference_month} is already paid"
+            )
+        templates = self._repo.find_active_by_description_like(description)
+        if templates:
+            raise EntryNotMaterializedError(description, reference_month)
+        raise NoMatchingTemplateError(description)
 
     def mark_paid(
         self,
@@ -501,13 +518,21 @@ class ExpensesService:
         description: str | None = None,
         confirmed: bool,
         now: datetime,
-    ) -> FixedExpenseTemplate:
+    ) -> tuple[FixedExpenseTemplate, int]:
+        """Disable a template and cascade-delete its unpaid entries (paid ones
+        stay as historical truth). Returns the disabled template plus the count
+        of entries removed so callers can surface that to the user — without
+        the cascade, "list expenses" would still show the bill the user just
+        disabled and look broken."""
         if not confirmed:
             raise PermissionError("disable_template requires confirmation")
         template = self._resolve_template(template_id=template_id, description=description)
         if not template.active:
             raise TemplateAlreadyDisabledError(template.description)
-        return self._repo.disable(template.id, now=now)
+        entry_repo = FixedExpenseEntryRepository(self._session)
+        deleted = entry_repo.delete_unpaid_by_template(template.id)
+        disabled = self._repo.disable(template.id, now=now)
+        return disabled, deleted
 
     def add_one_shot_entry(
         self,
@@ -532,6 +557,81 @@ class ExpensesService:
         )
         entry_repo = FixedExpenseEntryRepository(self._session)
         return entry_repo.save(entry)
+
+    def delete_one_shot_entry(
+        self,
+        *,
+        entry_id: str | None = None,
+        description: str | None = None,
+        reference_month: str | None = None,
+        now: datetime,
+    ) -> FixedExpenseEntry:
+        """Hard-delete a one-shot fixed_expense_entry (template_id=null).
+        Refuses to delete entries materialised from a template — disable the
+        template instead, otherwise next month's materialisation would silently
+        recreate the row."""
+        ref = reference_month or now.strftime("%Y-%m")
+        entry = self._resolve_entry_any_paid_status(
+            entry_id=entry_id, description=description, reference_month=ref
+        )
+        if entry.template_id is not None:
+            assert entry.id is not None
+            raise EntryHasTemplateError(entry.id, entry.template_id)
+        entry_repo = FixedExpenseEntryRepository(self._session)
+        assert entry.id is not None
+        entry_repo.delete(entry.id)
+        return entry
+
+    def _resolve_entry_any_paid_status(
+        self,
+        *,
+        entry_id: str | None,
+        description: str | None,
+        reference_month: str,
+    ) -> FixedExpenseEntry:
+        """Like `_resolve_open_entry`, but matches both paid and unpaid entries.
+        Used by destructive operations (delete) where the user may legitimately
+        target an already-paid record."""
+        entry_repo = FixedExpenseEntryRepository(self._session)
+        if entry_id is not None:
+            entry = entry_repo.find_by_id(entry_id)
+            if entry is None:
+                raise EntryNotFoundError(f"entry {entry_id!r} not found")
+            return entry
+        assert description is not None
+        candidates = entry_repo.find_in_month_by_description(description, reference_month)
+        if not candidates:
+            templates = self._repo.find_active_by_description_like(description)
+            if templates:
+                raise EntryNotMaterializedError(description, reference_month)
+            raise NoMatchingTemplateError(description)
+        if len(candidates) > 1:
+            raise AmbiguousEntryError(candidates)
+        return candidates[0]
+
+    def find_entries_by_description(
+        self,
+        *,
+        description: str,
+        months_back: int = 12,
+        now: datetime,
+    ) -> list[FixedExpenseEntry]:
+        """Search entries across the last N months by description (accent- and
+        case-insensitive). Spans paid and unpaid; templated and one-shot."""
+        today = now.date()
+        until_year, until_month = today.year, today.month
+        year, month = until_year, until_month
+        for _ in range(months_back - 1):
+            month -= 1
+            if month <= 0:
+                month += 12
+                year -= 1
+        since_month = f"{year:04d}-{month:02d}"
+        until_month_str = f"{until_year:04d}-{until_month:02d}"
+        entry_repo = FixedExpenseEntryRepository(self._session)
+        return entry_repo.find_in_range_by_description(
+            description, since_month=since_month, until_month=until_month_str
+        )
 
     def list_templates(self, *, include_inactive: bool = False) -> list[FixedExpenseTemplate]:
         if include_inactive:

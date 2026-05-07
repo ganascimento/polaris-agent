@@ -19,6 +19,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import uuid4
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from polaris.db.enums import (
@@ -56,10 +57,6 @@ from polaris.tools.expenses import (
     _update_expense_template,
     _update_expense_value,
 )
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 
 def _new_id() -> str:
@@ -153,9 +150,6 @@ def _bank_tx_row(
     return m
 
 
-# ---------------------------------------------------------------------------
-# list_expenses
-# ---------------------------------------------------------------------------
 
 
 def test_list_expenses_returns_current_month(cli_db):
@@ -215,9 +209,61 @@ def test_list_expenses_filters_unpaid_only(cli_db):
     assert result.data["entries"][0]["paid"] is False
 
 
-# ---------------------------------------------------------------------------
-# mark_expense_paid
-# ---------------------------------------------------------------------------
+def test_list_expenses_month_totals_independent_of_filter(cli_db):
+    """Aggregates cover the whole month so a wrong filter doesn't cause the
+    LLM to answer "everything is paid" when it isn't."""
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        tpl1 = _template_row(session, description="Aluguel", default_value=Decimal("2500"))
+        tpl2 = _template_row(session, description="Internet", default_value=Decimal("160"))
+        tpl3 = _template_row(session, description="Mercado", default_value=Decimal("1500"))
+        _entry_row(
+            session,
+            template=tpl1,
+            reference_month="2026-04",
+            description="Aluguel",
+            value=Decimal("2500"),
+            paid=True,
+        )
+        _entry_row(
+            session,
+            template=tpl2,
+            reference_month="2026-04",
+            description="Internet",
+            value=Decimal("160"),
+            paid=True,
+        )
+        _entry_row(
+            session,
+            template=tpl3,
+            reference_month="2026-04",
+            description="Mercado",
+            value=Decimal("1500"),
+            paid=False,
+        )
+        session.commit()
+
+    # Filter does not change month_totals — they always describe the full month.
+    for filt in (
+        {"paid_only": False, "unpaid_only": False},
+        {"paid_only": True, "unpaid_only": False},
+        {"paid_only": False, "unpaid_only": True},
+    ):
+        args = ListExpensesInput.model_construct(
+            reference_month="2026-04", category=None, **filt
+        )
+        result = _list_expenses(args)
+        assert result.ok
+        totals = result.data["month_totals"]
+        assert totals["total_count"] == 3
+        assert totals["paid_count"] == 2
+        assert totals["unpaid_count"] == 1
+        assert Decimal(totals["total_paid_value"]) == Decimal("2660")
+        assert Decimal(totals["total_unpaid_value"]) == Decimal("1500")
+        assert Decimal(totals["total_value"]) == Decimal("4160")
+
+
 
 
 def test_mark_expense_paid_by_id(cli_db):
@@ -298,9 +344,6 @@ def test_mark_expense_paid_no_match(cli_db):
     assert result.error.code == ResultCode.not_found
 
 
-# ---------------------------------------------------------------------------
-# update_expense_value
-# ---------------------------------------------------------------------------
 
 
 def test_update_expense_value(cli_db):
@@ -325,9 +368,6 @@ def test_update_expense_value(cli_db):
     assert result.data["new_value"] == "35.90"
 
 
-# ---------------------------------------------------------------------------
-# add_expense_template
-# ---------------------------------------------------------------------------
 
 
 def test_add_expense_template_creates(cli_db):
@@ -375,9 +415,6 @@ def test_add_expense_template_duplicate_rejects(cli_db):
     assert second.error.code == ResultCode.invalid_args
 
 
-# ---------------------------------------------------------------------------
-# update_expense_template (partial fields)
-# ---------------------------------------------------------------------------
 
 
 def test_update_expense_template_partial_fields(cli_db):
@@ -407,9 +444,6 @@ def test_update_expense_template_partial_fields(cli_db):
     assert result.data["old"]["default_value"] == "80.00"
 
 
-# ---------------------------------------------------------------------------
-# disable_expense_template
-# ---------------------------------------------------------------------------
 
 
 def test_disable_expense_template_requires_confirm(cli_db):
@@ -452,11 +486,53 @@ def test_disable_expense_template_with_confirm(cli_db):
     result = _disable_expense_template(args)
     assert result.ok
     assert result.data["active"] is False
+    assert result.data["deleted_unpaid_entries"] == 0
 
 
-# ---------------------------------------------------------------------------
-# add_one_shot_expense
-# ---------------------------------------------------------------------------
+def test_disable_expense_template_cascades_unpaid_entries(cli_db):
+    """When the user disables a template, every unpaid materialized entry must
+    be removed; otherwise list_expenses still surfaces the disabled bill and
+    looks like the disable did not work. Paid entries stay as history."""
+    engine, _ = cli_db
+    with Session(engine) as session:
+        _ingestion_row(session)
+        tpl = _template_row(
+            session, description="Cartão Porto Seguro", default_value=Decimal("422")
+        )
+        _entry_row(
+            session,
+            template=tpl,
+            reference_month="2026-04",
+            description="Cartão Porto Seguro",
+            value=Decimal("422"),
+            paid=True,
+        )
+        _entry_row(
+            session,
+            template=tpl,
+            reference_month="2026-05",
+            description="Cartão Porto Seguro",
+            value=Decimal("422"),
+            paid=False,
+        )
+        session.commit()
+
+    args = DisableExpenseTemplateInput.model_construct(
+        template_id=None, description="Cartão Porto Seguro", confirm=True
+    )
+    result = _disable_expense_template(args)
+    assert result.ok
+    assert result.data["active"] is False
+    assert result.data["deleted_unpaid_entries"] == 1
+
+    with Session(engine) as session:
+        rows = session.execute(select(FixedExpenseEntryModel)).scalars().all()
+    # Paid entry stayed; unpaid one was deleted.
+    assert len(rows) == 1
+    assert rows[0].paid is True
+    assert rows[0].reference_month == "2026-04"
+
+
 
 
 def test_add_one_shot_expense_no_template(cli_db):
@@ -473,9 +549,6 @@ def test_add_one_shot_expense_no_template(cli_db):
     assert result.data["reference_month"] == "2026-04"
 
 
-# ---------------------------------------------------------------------------
-# list_expense_templates
-# ---------------------------------------------------------------------------
 
 
 def test_list_expense_templates_excludes_inactive_by_default(cli_db):
@@ -635,9 +708,6 @@ def test_full_chat_flow_import_update_list_templates(cli_db):
     assert by_desc["Agua"]["default_value"] == "289.32"
 
 
-# ---------------------------------------------------------------------------
-# get_expense_history
-# ---------------------------------------------------------------------------
 
 
 def test_get_expense_history_orders_by_month_desc(cli_db):
@@ -667,9 +737,6 @@ def test_get_expense_history_orders_by_month_desc(cli_db):
     assert months == sorted(months, reverse=True)
 
 
-# ---------------------------------------------------------------------------
-# get_transactions
-# ---------------------------------------------------------------------------
 
 
 def test_get_transactions_filters_by_category(cli_db):
@@ -790,9 +857,6 @@ def test_get_transactions_pagination(cli_db):
     assert result.data["has_more"] is True
 
 
-# ---------------------------------------------------------------------------
-# get_spend_by_category
-# ---------------------------------------------------------------------------
 
 
 def test_get_spend_by_category_current_month(cli_db):

@@ -106,6 +106,7 @@ def test_to_json_keys_match_eight_field_contract():
     assert set(payload.keys()) >= {
         "decision_request",
         "cashflow_projection",
+        "affordability_projection",
         "emergency_reserve",
         "spending_patterns",
         "credit_card_commitments",
@@ -113,3 +114,37 @@ def test_to_json_keys_match_eight_field_contract():
         "data_quality",
         "user_supplied_context",
     }
+
+
+def test_affordability_projection_round_trip():
+    snapshot = make_snapshot()
+    payload = SnapshotMapper.to_json(snapshot)
+    first = payload["affordability_projection"]["months"][0]
+    assert first["expected_income"] == "8000.00"
+    restored = SnapshotMapper.from_json(payload)
+    assert restored.affordability_projection == snapshot.affordability_projection
+
+
+def test_from_dict_without_affordability_falls_back_to_legacy_cashflow():
+    """Regression guard: debate_session.snapshot_data persisted before the
+    affordability_projection feature must still deserialize. The fallback path
+    derives an AffordabilityProjection from CashflowProjection so no debate
+    breaks after the migration."""
+    snapshot = make_snapshot()
+    payload = SnapshotMapper.to_json(snapshot)
+    payload.pop("affordability_projection")
+
+    restored = SnapshotMapper.from_json(payload)
+
+    assert restored.affordability_projection.income_source == "legacy_cashflow"
+    assert restored.affordability_projection.income_months_considered == 0
+    assert len(restored.affordability_projection.months) == len(
+        snapshot.cashflow_projection.months
+    )
+    # Legacy fallback mirrors cashflow values into affordability fields.
+    legacy_first = restored.affordability_projection.months[0]
+    cashflow_first = snapshot.cashflow_projection.months[0]
+    assert legacy_first.reference_month == cashflow_first.reference_month
+    assert legacy_first.expected_income == cashflow_first.inflows
+    assert legacy_first.fixed_outflows_total == cashflow_first.fixed_outflows
+    assert legacy_first.projected_balance_before_purchase == cashflow_first.projected_balance_end

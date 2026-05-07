@@ -37,10 +37,13 @@ def test_high_confidence_with_critical_caveat_downgrades() -> None:
     assert out is not msg
 
 
-def test_high_confidence_with_emergency_reserve_caveat_downgrades() -> None:
+def test_high_confidence_with_emergency_reserve_caveat_unchanged() -> None:
+    """`emergency_reserve` is currently a stub feature; surfacing its absence as
+    a critical caveat would cap every verdict at medium. See judge.py:
+    _CRITICAL_CAVEAT_FIELDS for the rationale."""
     msg = _msg(Confidence.high)
     out = apply_data_quality_guard(msg, _dq("emergency_reserve"))
-    assert out.confidence is Confidence.medium
+    assert out is msg
 
 
 def test_high_confidence_with_market_caveat_unchanged() -> None:

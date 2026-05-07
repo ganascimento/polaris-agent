@@ -68,6 +68,25 @@ def test_build_system_prompt_describes_each_tool_group():
         assert f"- {group}" in prompt, f"missing group description: {group!r}"
 
 
+def test_build_system_prompt_includes_grounding_rule():
+    """Numeric/state answers must come from a tool call this turn — protects
+    against hallucinated totals based on stale history."""
+    prompt = build_system_prompt("pt-BR", [])
+    assert "Grounding rule" in prompt
+    assert "values, totals, counts" in prompt
+    assert "Do not infer numbers from earlier turns" in prompt
+
+
+def test_build_system_prompt_includes_capability_rule():
+    """Yes/no capability questions must consult the tool catalog instead of
+    relying on priors — protects against fabricated 'I cannot do X' refusals
+    when a tool actually supports X via its parameters."""
+    prompt = build_system_prompt("pt-BR", [])
+    assert "Capability rule" in prompt
+    assert "do not invent limitations" in prompt
+    assert "attempt the action with a tool call instead of refusing" in prompt
+
+
 def test_render_tool_failed_uses_t_for_locale():
     msg = render_tool_failed("foo", "invalid_args", "bad date", "pt-BR")
     assert "foo" in msg

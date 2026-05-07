@@ -37,20 +37,32 @@ def test_happy_path_has_no_caveats():
     assert snapshot.data_quality.has_market_rates is True
 
 
-def test_eight_fields_exactly():
+def test_snapshot_fields_exactly():
     snapshot = make_snapshot()
     expected_fields = {
         "decision_request",
         "cashflow_projection",
+        "affordability_projection",
         "emergency_reserve",
         "spending_patterns",
         "credit_card_commitments",
         "market_assumptions",
         "data_quality",
         "user_supplied_context",
+        "income",
     }
     actual_fields = {f.name for f in dataclasses.fields(snapshot)}
     assert actual_fields == expected_fields
+
+
+def test_affordability_projection_preserved():
+    snapshot = make_snapshot()
+    first = snapshot.affordability_projection.months[0]
+    assert first.expected_income == Decimal("8000.00")
+    assert first.fixed_outflows_total == Decimal("3500.00")
+    assert first.card_outflows == Decimal("1200.00")
+    assert first.new_purchase_installment == Decimal("666.67")
+    assert snapshot.affordability_projection.first_affordable_month == "2026-05"
 
 
 def test_initial_user_supplied_context_is_empty():

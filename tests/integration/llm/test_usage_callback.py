@@ -188,7 +188,6 @@ def test_callback_persist_failure_does_not_raise(monkeypatch, log_sink):
     @contextmanager
     def broken_session():
         raise RuntimeError("db down")
-        yield  # pragma: no cover
 
     monkeypatch.setattr("polaris.llm.usage_callback.get_session", broken_session)
 

@@ -232,6 +232,32 @@ class GetSpendByCategoryInput(BaseModel):
         return self
 
 
+class DeleteOneShotExpenseInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    entry_id: str | None = None
+    description: str | None = None
+    reference_month: str | None = None
+
+    _v_ref = field_validator("reference_month")(lambda v: _validate_reference_month(v))
+    _v_desc = field_validator("description")(lambda v: _validate_optional_description(v))
+
+    @model_validator(mode="after")
+    def _check_one_identifier(self) -> "DeleteOneShotExpenseInput":
+        if (self.entry_id is None) == (self.description is None):
+            raise ValueError("provide exactly one of entry_id or description")
+        return self
+
+
+class FindEntriesByDescriptionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    description: str
+    months_back: int = Field(default=12, ge=1, le=60)
+
+    _v_desc = field_validator("description")(lambda v: _validate_description(v))
+
+
 class CorrectTransactionCategoryInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

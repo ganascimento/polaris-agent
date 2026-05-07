@@ -38,7 +38,6 @@ def _draft_invoice(**overrides) -> Invoice:
     return Invoice(**base)
 
 
-# ── close ────────────────────────────────────────────────────────────────
 
 
 def test_close_flips_status_and_sums_lines():
@@ -81,7 +80,6 @@ def test_close_already_closed_raises():
     assert exc_info.value.invoice_id == "inv-1"
 
 
-# ── is_overdue ───────────────────────────────────────────────────────────
 
 
 def test_is_overdue_when_closed_and_past_due_date():
@@ -100,7 +98,6 @@ def test_is_overdue_false_when_closed_and_not_past_due():
     assert invoice.is_overdue(date(2026, 5, 4)) is False
 
 
-# ── can_accept_purchase ──────────────────────────────────────────────────
 
 
 def test_can_accept_purchase_when_draft():

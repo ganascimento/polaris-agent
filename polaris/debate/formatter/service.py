@@ -31,7 +31,9 @@ class DebateFormatter:
 
     def format(self, verdict: Verdict, *, deadline_s: float = 10.0) -> str:
         prompt_user = json.dumps(
-            verdict_to_prompt_dict(verdict, self._locale), indent=2, ensure_ascii=False
+            verdict_to_prompt_dict(verdict, self._locale),
+            ensure_ascii=False,
+            separators=(",", ":"),
         )
         try:
             chat = self._llm_factory(role="debate_formatter")

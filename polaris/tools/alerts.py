@@ -19,7 +19,7 @@ from polaris.tools.envelope import Result, ResultCode
 from polaris.tools.registry import ToolContext, ToolGroup, register_group
 
 META_TOOL_DESCRIPTION = (
-    "list/enable/disable alerts, adjust alert thresholds, list recent alert triggers"
+    "alerts: list/enable/disable alerts, edit thresholds, inspect recent triggers"
 )
 
 
@@ -147,7 +147,7 @@ def _wrap(handler: Callable, model: type[BaseModel], name: str) -> Callable:
 _TOOL_DEFS: list[tuple[str, str, Callable, type[BaseModel]]] = [
     (
         "list_alerts",
-        "List the 12 alerts in the catalog with current enabled state and thresholds.",
+        "List alert catalog with enabled state, thresholds, and defaults.",
         _list_alerts,
         ListAlertsInput,
     ),
@@ -165,19 +165,13 @@ _TOOL_DEFS: list[tuple[str, str, Callable, type[BaseModel]]] = [
     ),
     (
         "update_alert_threshold",
-        (
-            "Update a single threshold key for an alert. "
-            "The value is validated against the alert's threshold schema."
-        ),
+        "Update one alert threshold key; value is schema-validated.",
         _update_alert_threshold,
         UpdateAlertThresholdInput,
     ),
     (
         "list_recent_triggers",
-        (
-            "List recent alert triggers from the audit history, "
-            "newest first, optionally filtered by alert_id."
-        ),
+        "List recent alert triggers newest first, optionally by alert_id.",
         _list_recent_triggers,
         ListRecentTriggersInput,
     ),

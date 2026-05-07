@@ -14,7 +14,7 @@ def _persist_llm(fake_get_session, key: str = "sk-secretvalue") -> None:
 
 
 def test_config_show_all_sections_present(cli_db, monkeypatch):
-    engine, fake = cli_db
+    _engine, fake = cli_db
     _persist_llm(fake)
 
     runner = CliRunner()
@@ -109,7 +109,7 @@ def test_config_show_does_not_call_llm(cli_db, monkeypatch):
     engine, fake = cli_db
     _persist_llm(fake)
     spy = pytest.importorskip("unittest.mock").MagicMock()
-    monkeypatch.setattr("polaris.cli.config.get_session", monkeypatch.getattr if False else fake)
+    monkeypatch.setattr("polaris.cli.config.get_session", fake)
     monkeypatch.setattr("polaris.llm.factory.get_llm", spy)
 
     runner = CliRunner()

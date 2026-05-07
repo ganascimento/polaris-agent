@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from polaris.debate.domain.snapshot import (
+    AffordabilityProjection,
     CardCommitment,
     CashflowProjection,
     CategoryAverage,
@@ -12,8 +13,10 @@ from polaris.debate.domain.snapshot import (
     DataQualityCaveat,
     DecisionRequest,
     EmergencyReserve,
+    IncomeContext,
     MarketAssumption,
     MarketAssumptions,
+    MonthlyAffordability,
     MonthlyCashflow,
     Snapshot,
     SpendingAnomaly,
@@ -26,6 +29,14 @@ from polaris.debate.domain.snapshot import (
 class _CashflowInput:
     current_balance: Decimal
     months: tuple[MonthlyCashflow, ...]
+
+
+@dataclass(frozen=True)
+class _AffordabilityInput:
+    months: tuple[MonthlyAffordability, ...]
+    first_affordable_month: str | None
+    income_source: str
+    income_months_considered: int
 
 
 @dataclass(frozen=True)
@@ -62,6 +73,7 @@ class _HistoryMeta:
     months_of_history: int
     has_emergency_reserve_data: bool
     has_market_rates: bool
+    has_spending_patterns_data: bool = False
 
 
 class SnapshotBuilder:
@@ -71,15 +83,23 @@ class SnapshotBuilder:
         *,
         decision_request: DecisionRequest,
         cashflow_input: _CashflowInput,
+        affordability_input: _AffordabilityInput,
         reserve_input: _ReserveInput | None,
         patterns_input: _PatternsInput,
         commitments_input: _CommitmentsInput,
         market_input: _MarketInput,
         history_meta: _HistoryMeta,
+        income: IncomeContext | None = None,
     ) -> Snapshot:
         cashflow_projection = CashflowProjection(
             current_balance=cashflow_input.current_balance,
             months=cashflow_input.months,
+        )
+        affordability_projection = AffordabilityProjection(
+            months=affordability_input.months,
+            first_affordable_month=affordability_input.first_affordable_month,
+            income_source=affordability_input.income_source,
+            income_months_considered=affordability_input.income_months_considered,
         )
 
         if reserve_input is None:
@@ -143,15 +163,25 @@ class SnapshotBuilder:
             months_of_history=history_meta.months_of_history,
             has_emergency_reserve_data=history_meta.has_emergency_reserve_data,
             has_market_rates=history_meta.has_market_rates,
+            has_spending_patterns_data=history_meta.has_spending_patterns_data,
+        )
+
+        income_ctx = income or IncomeContext(
+            monthly_income=Decimal("0"),
+            source="missing",
+            effective_date=None,
+            days_since=None,
         )
 
         return Snapshot(
             decision_request=decision_request,
             cashflow_projection=cashflow_projection,
+            affordability_projection=affordability_projection,
             emergency_reserve=emergency_reserve,
             spending_patterns=spending_patterns,
             credit_card_commitments=credit_card_commitments,
             market_assumptions=market_assumptions,
             data_quality=data_quality,
             user_supplied_context=UserSuppliedContext(entries=()),
+            income=income_ctx,
         )
