@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Single-user, self-hosted personal finance assistant on Telegram with multi-agent debate."
 requires-python = ">=3.11"
 authors = [{ name = "Guilherme Nascimento" }]
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 dependencies = [
     "langchain",
     "langchain-openai",

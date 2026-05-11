@@ -1,10 +1,10 @@
 # Polaris
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/unit%20%2B%20integration-1866%20passed-2EA44F?logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/unit%20%2B%20integration-1956%20passed-2EA44F?logo=pytest&logoColor=white)
 ![Lint](https://img.shields.io/badge/ruff-passing-46A758)
 ![Status](https://img.shields.io/badge/status-MVP%20Phase%201-f59e0b)
-![License](https://img.shields.io/badge/license-TBD-lightgrey)
+![License](https://img.shields.io/badge/license-Apache%202.0-blue)
 
 Self-hosted personal assistant operated primarily through Telegram. Polaris starts
 with personal finance because it is a real, high-signal domain: sensitive data,
@@ -23,11 +23,19 @@ for dashboards and richer web views.
 
 - Runs as a Telegram-first personal assistant inside one Docker container.
 - Authorizes Telegram users through env bootstrap or runtime CLI commands.
+- Accepts text **and voice** input (local STT via `faster-whisper`).
 - Classifies and parses financial uploads such as statements, invoices, and
   fixed-expense spreadsheets.
+- Tracks income history alongside expenses, with guardrails to keep monthly
+  totals consistent.
+- Runs a multi-agent **debate** for high-impact financial decisions, with a
+  deterministic judge producing an auditable verdict.
+- Sends proactive **alerts** (12-rule catalog) via APScheduler in-process.
 - Persists domain data through SQLAlchemy models, repositories, and Alembic
-  migrations.
-- Supports OpenAI, Anthropic, and Gemini through LangChain adapters.
+  migrations (DDD slices: each domain owns its entities, services, and mappers).
+- Supports OpenAI, Anthropic, and Gemini through LangChain adapters, with
+  **prompt caching** on supported providers and automatic Telegram message
+  splitting for long replies.
 - Tracks LLM usage, pricing, and monthly budget guardrails.
 - Is designed to grow into new personal-assistant domains without turning each
   feature into a separate app.
@@ -122,26 +130,26 @@ docker exec polaris-agent polaris users add <telegram_user_id>
 Run inside the container with `docker exec -it polaris-agent polaris ...`, or
 locally with `.venv/bin/polaris ...`.
 
-| Command                                                | What it does                                               |
-| ------------------------------------------------------ | ---------------------------------------------------------- |
-| `polaris run`                                          | Runs startup migrations, then starts the bot and scheduler |
-| `polaris --version`                                    | Prints the installed Polaris version                       |
-| `polaris users list`                                   | Lists authorized Telegram users                            |
-| `polaris users add <id> --label <name>`                | Authorizes a Telegram user                                 |
-| `polaris users remove <id>`                            | Revokes a Telegram user                                    |
-| `polaris llm show`                                     | Shows provider, model, key status, and pricing status      |
-| `polaris llm set-provider <openai\|anthropic\|gemini>` | Switches provider and resets model to the provider default |
-| `polaris llm set-model <model_id>`                     | Sets the active model id                                   |
-| `polaris llm set-key`                                  | Updates the LLM API key through a hidden prompt            |
-| `polaris llm test`                                     | Performs a small structured-output LLM healthcheck         |
-| `polaris config show`                                  | Prints a safe runtime configuration snapshot               |
-| `polaris stats [--month YYYY-MM] [--by-role\|--by-model]` | LLM usage summary, monthly budget, top roles, errors    |
-| `polaris stats budget`                                 | Current budget gate state                                  |
-| `polaris stats errors [--limit N]`                     | Recent failed LLM calls                                    |
-| `polaris locale show / set <pt-BR\|en-US>`             | View or change the active locale                           |
-| `polaris market set <key> <value>`                     | Set macro rates used by the Investments debate agent       |
-| `polaris logs path / view / tail`                      | Inspect rotated logs (uses `lnav` for `view`)              |
-| `polaris db migrate / rollback / backup / restore`     | Database maintenance with pre-migrate backups              |
+| Command                                                   | What it does                                               |
+| --------------------------------------------------------- | ---------------------------------------------------------- |
+| `polaris run`                                             | Runs startup migrations, then starts the bot and scheduler |
+| `polaris --version`                                       | Prints the installed Polaris version                       |
+| `polaris users list`                                      | Lists authorized Telegram users                            |
+| `polaris users add <id> --label <name>`                   | Authorizes a Telegram user                                 |
+| `polaris users remove <id>`                               | Revokes a Telegram user                                    |
+| `polaris llm show`                                        | Shows provider, model, key status, and pricing status      |
+| `polaris llm set-provider <openai\|anthropic\|gemini>`    | Switches provider and resets model to the provider default |
+| `polaris llm set-model <model_id>`                        | Sets the active model id                                   |
+| `polaris llm set-key`                                     | Updates the LLM API key through a hidden prompt            |
+| `polaris llm test`                                        | Performs a small structured-output LLM healthcheck         |
+| `polaris config show`                                     | Prints a safe runtime configuration snapshot               |
+| `polaris stats [--month YYYY-MM] [--by-role\|--by-model]` | LLM usage summary, monthly budget, top roles, errors       |
+| `polaris stats budget`                                    | Current budget gate state                                  |
+| `polaris stats errors [--limit N]`                        | Recent failed LLM calls                                    |
+| `polaris locale show / set <pt-BR\|en-US>`                | View or change the active locale                           |
+| `polaris market set <key> <value>`                        | Set macro rates used by the Investments debate agent       |
+| `polaris logs path / view / tail`                         | Inspect rotated logs (uses `lnav` for `view`)              |
+| `polaris db migrate / rollback / backup / restore`        | Database maintenance with pre-migrate backups              |
 
 ## 🧭 Architecture
 
@@ -152,35 +160,42 @@ and background jobs run through the scheduler.
 
 ### Code Organization
 
-`polaris/` is organized primarily by feature/slice, not by global technical
-layers. Keep each business area close to its domain, service, repository, and
-mapper instead of spreading it across global `services/`, `repositories/`, or
-`controllers/` folders.
+`polaris/` is laid out in three buckets: **entrypoints** (who starts work),
+**infra** (adapters for external systems and cross-cutting concerns), and
+**flat business slices** (bounded contexts in DDD shape).
 
 ```text
 polaris/
-  bot/           # Telegram entrypoint
-  cli/           # CLI entrypoint
-  scheduler/     # Scheduled jobs entrypoint
-  tools/         # LLM function-calling entrypoint
+  entrypoints/
+    bot/           # Telegram I/O (handlers, gateway, send_message)
+    cli/           # Typer app + administrative subcommands
+    scheduler/     # APScheduler in-process + cron job controllers
 
-  cards/         # Business slice: cards, invoices, installments
-  expenses/      # Business slice: fixed expenses and bank transactions
-  users/         # Business slice: authorized Telegram users
-  ingestion/     # File classification, parsing, and ingestion orchestration
-  conversation/  # Conversation state and turn orchestration
-  debate/        # Multi-agent debate slice
-  alerts/        # Alerts slice
+  infra/
+    audio/         # faster-whisper (local STT) adapter
+    config/        # Pydantic settings + get_settings()
+    db/            # Engine, session, anemic ORM models, mapper, migrations support
+    i18n/          # pt-BR / en-US translation layer
+    integrations/  # External-service adapters (Google Calendar/Drive/Gmail — future)
+    llm/           # get_llm(), structured output, budget gate, usage, prompt cache
+    observability/ # Logging (loguru) + PII redaction
 
-  db/            # SQLAlchemy, sessions, models, migration support
-  llm/           # LLM factory, config, budget, usage tracking
-  config/        # Settings and environment configuration
-  observability/ # Logging and redaction
-  audio/         # Speech-to-text adapter
-  i18n/          # User-facing translations/messages
+  alerts/          # 12-rule catalog + LLM formatter + dispatch
+  cards/           # Cards, invoices, installments (DDD slice)
+  classification/  # LLM classifier + cache + few-shot
+  conversation/    # Session state + turn orchestrator
+  debate/          # Snapshot, agents, deterministic judge, formatter
+  expenses/        # Fixed expenses (templates + entries) + bank transactions
+  forecasts/       # Projections, patterns, long-term commitments
+  ingestion/       # Parsers + matching + persistence
+  market/          # Market rates (CDI, Selic, inflation)
+  profile/         # User profile/context + income history
+  schemas/         # Cross-cutting Pydantic schemas (debate, parsers, tools)
+  tools/           # LLM function-calling (one file per group)
+  users/           # Authorized Telegram users
 ```
 
-Business slices with their own rules should use this shape:
+Business slices with their own rules use this shape:
 
 ```text
 polaris/<slice>/
@@ -190,16 +205,21 @@ polaris/<slice>/
   mapper.py      # ORM <-> domain mapping
 ```
 
-Current examples: `cards/`, `expenses/`, and `users/`.
+Current rich examples: `cards/`, `expenses/`, `debate/`, `forecasts/`.
 
 Boundary rules:
 
-- Entrypoints are `bot/`, `cli/`, `tools/`, and `scheduler/jobs/`.
-- Services coordinate use cases, but should not contain low-level database code.
+- Entrypoints are `entrypoints/bot/`, `entrypoints/cli/`,
+  `entrypoints/scheduler/jobs/`, and `tools/` (function-calling surface for the
+  LLM tool-use loop, kept flat alongside slices).
+- Services coordinate use cases but never touch SQLAlchemy directly — they
+  receive a `Session` only to construct repositories. Commit/rollback happens at
+  the entrypoint (1 entrypoint invocation = 1 transaction).
 - Domain code is pure Python: no SQLAlchemy, Telegram, LangChain, files, or HTTP.
-- Repositories are the slice boundary for SQLAlchemy models.
-- Shared adapters live in `db/`, `llm/`, `config/`, `observability/`, `audio/`,
-  and `i18n/`.
+- Repositories are the slice boundary for SQLAlchemy models. `Model` instances
+  never leave `repository.py` — they are mapped to/from domain entities via the
+  slice's `Mapper`.
+- Shared adapters live under `infra/`.
 
 Do not create empty architecture folders just because they might be useful later.
 Create structure when a feature needs it.
@@ -213,9 +233,11 @@ Create structure when a feature needs it.
 | LLM function-calling contracts      | [`.specs/tools.md`](./.specs/tools.md)         |
 | User-facing flows                   | [`.specs/use_cases.md`](./.specs/use_cases.md) |
 | Roadmap and feature status          | [`.specs/state.md`](./.specs/state.md)         |
+| Feature backlog (per-feature tasks) | [`.specs/tasks.md`](./.specs/tasks.md)         |
 | Implementation notes and edge cases | [`.specs/notes.md`](./.specs/notes.md)         |
-| Code conventions                    | [`CLAUDE.md`](./CLAUDE.md)                     |
+| Code conventions and architecture   | [`CLAUDE.md`](./CLAUDE.md)                     |
 
 ## 📄 License
 
-TBD.
+Licensed under the [Apache License 2.0](./LICENSE) — Copyright © 2026
+Guilherme Nascimento.
